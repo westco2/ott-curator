@@ -53,6 +53,12 @@ public class CollectScheduler {
         run(NetflixTop10JobConfig.JOB_NAME);
     }
 
+    /** 수상 기록은 자주 바뀌지 않으니 주 1회 */
+    @Scheduled(cron = "${ott.schedule.awards-cron:0 0 3 * * SUN}")
+    void awards() {
+        run(WikidataAwardsJobConfig.JOB_NAME);
+    }
+
     private void run(String jobName) {
         try {
             jobs.start(jobName);

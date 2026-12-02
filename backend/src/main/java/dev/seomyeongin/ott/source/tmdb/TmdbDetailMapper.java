@@ -29,7 +29,7 @@ import tools.jackson.databind.JsonNode;
  */
 public final class TmdbDetailMapper {
 
-    static final int MAX_CAST = 5;
+    static final int MAX_CAST = 10;
 
     private TmdbDetailMapper() {
     }

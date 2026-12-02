@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router'
-import { api, TMDB_IMAGE, type ReviewSummary } from '../api/client'
+import { api, TMDB_IMAGE, type Award, type ReviewSummary } from '../api/client'
 import { QualityBadge } from '../components/TitleCardView'
 import { SeasonChart } from '../components/SeasonChart'
 
@@ -84,6 +84,8 @@ export function TitlePage() {
           </section>
         )}
 
+        {t.awards.length > 0 && <AwardSection awards={t.awards} />}
+
         {t.reviews && <ReviewSection r={t.reviews} />}
 
         {(directors.length > 0 || cast.length > 0) && (
@@ -92,6 +94,11 @@ export function TitlePage() {
             <ul className="people">
               {[...directors, ...cast].map((c, i) => (
                 <li key={`${c.name}-${i}`}>
+                  {c.profilePath ? (
+                    <img className="face" src={`${TMDB_IMAGE}/w185${c.profilePath}`} alt="" loading="lazy" />
+                  ) : (
+                    <span className="face" aria-hidden />
+                  )}
                   <strong>{c.name}</strong>
                   <span className="muted">{c.role === 'CAST' ? (c.character ?? '출연') : c.role === 'DIRECTOR' ? '감독' : '제작'}</span>
                 </li>
@@ -154,5 +161,46 @@ function ReviewSection({ r }: { r: ReviewSummary }) {
         </div>
       )}
     </section>
+  )
+}
+
+function AwardSection({ awards }: { awards: Award[] }) {
+  const major = awards.filter((a) => a.ceremony)
+  const others = awards.filter((a) => !a.ceremony)
+  const byCeremony = new Map<string, Award[]>()
+  major.forEach((a) => byCeremony.set(a.ceremony!, [...(byCeremony.get(a.ceremony!) ?? []), a]))
+  const wins = awards.filter((a) => a.result === 'WON').length
+  return (
+    <section>
+      <h2>수상 · 후보</h2>
+      <p className="muted small">수상 {wins}건 · 후보 {awards.length - wins}건 (위키데이터 기준)</p>
+      {byCeremony.size > 0 && (
+        <ul className="awards">
+          {[...byCeremony].map(([ceremony, list]) => (
+            <li key={ceremony}>
+              <span className="ceremony">{ceremony}</span>
+              <ul>{list.map((a, i) => <AwardLine key={i} a={a} />)}</ul>
+            </li>
+          ))}
+        </ul>
+      )}
+      {others.length > 0 && (
+        <details className="more-awards" open={byCeremony.size === 0}>
+          <summary>그 밖의 시상식 {others.length}건</summary>
+          <ul className="awards"><li><span /><ul>{others.map((a, i) => <AwardLine key={i} a={a} />)}</ul></li></ul>
+        </details>
+      )}
+    </section>
+  )
+}
+
+function AwardLine({ a }: { a: Award }) {
+  const won = a.result === 'WON'
+  return (
+    <li className={won ? 'award-won' : undefined}>
+      <span className={`award-tag${won ? ' won' : ''}`}>{won ? '수상' : '후보'}</span>
+      {a.nameKo ?? a.nameEn}
+      {a.year ? <span className="muted"> · {a.year}</span> : null}
+    </li>
   )
 }

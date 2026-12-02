@@ -26,7 +26,11 @@ public class TitleDetailQuery {
             String overview, LocalDate releaseDate, Integer runtimeMinutes, Integer seasonCount, Integer episodeCount,
             String posterPath, String backdropPath, List<String> originCountries,
             Rating tmdb, Rating imdb, Quality quality, List<String> genres, List<TagView> tags,
-            List<CreditView> credits, List<ProviderOffer> providers, ReviewSummary reviews) {
+            List<CreditView> credits, List<ProviderOffer> providers, ReviewSummary reviews, List<AwardView> awards) {
+    }
+
+    /** ceremony가 null이면 그 밖의 시상식 */
+    public record AwardView(String ceremony, String nameKo, String nameEn, String result, Integer year) {
     }
 
     public record Rating(double score, int votes) {
@@ -83,7 +87,7 @@ public class TitleDetailQuery {
                         new Quality((Double) rs.getObject("combined_pct", Double.class),
                                 (Double) rs.getObject("genre_pct", Double.class),
                                 (Double) rs.getObject("quality_score", Double.class)),
-                        genres(id), tags(id), credits(id), providers(id), reviews(id).orElse(null)))
+                        genres(id), tags(id), credits(id), providers(id), reviews(id).orElse(null), awards(id)))
                 .optional();
     }
 
@@ -102,6 +106,23 @@ public class TitleDetailQuery {
     public boolean exists(long titleId) {
         return jdbc.sql("select exists (select 1 from title where id = ? and detail_fetched_at is not null)")
                 .param(titleId).query(Boolean.class).single();
+    }
+
+    /**
+     * 주요 시상식 먼저(정해 둔 순서), 수상 먼저, 최근 먼저. 같은 상을 받기도 하고 후보에도 오른 경우는 수상만 남긴다.
+     */
+    private List<AwardView> awards(long id) {
+        String order = String.join(",", dev.seomyeongin.ott.source.wikidata.AwardCeremonies.ORDER.stream()
+                .map(c -> "'" + c.replace("'", "''") + "'").toList());
+        return jdbc.sql("""
+                select a.ceremony, a.name_ko, a.name_en, a.result, nullif(a.year, 0) as year from title_award a
+                where a.title_id = ? and not (a.result = 'NOMINATED' and exists (
+                    select 1 from title_award w where w.title_id = a.title_id and w.award_qid = a.award_qid
+                      and w.result = 'WON' and w.year = a.year))
+                order by array_position(array[%s]::text[], a.ceremony) nulls last,
+                         a.result desc, a.year desc, a.name_ko nulls last, a.name_en
+                """.formatted(order)).param(id).query((rs, i) -> new AwardView(rs.getString(1), rs.getString(2),
+                        rs.getString(3), rs.getString(4), (Integer) rs.getObject(5))).list();
     }
 
     private List<String> genres(long id) {

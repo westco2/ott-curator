@@ -53,6 +53,10 @@ public class HomeRows {
                     "exists (select 1 from title_review_summary s where s.title_id = t.id and s.review_count >= 5 "
                             + "and s.wilson >= 0.6)",
                     "(select s.wilson from title_review_summary s where s.title_id = t.id) desc, t.id"),
+            new Def("major-awards", "주요 시상식 수상작", "아카데미 · 칸 · 에미 · 백상 등 (위키데이터)",
+                    "exists (select 1 from title_award a where a.title_id = t.id and a.result = 'WON' and a.ceremony is not null)",
+                    "(select count(distinct a.award_qid) from title_award a where a.title_id = t.id and a.result = 'WON' "
+                            + "and a.ceremony is not null) desc, " + BEST),
             new Def("korean-series", "평점 높은 한국 드라마", null,
                     "t.type = 'TV' and 'KR' = any(t.origin_countries) and " + ENOUGH_VOTES, BEST),
             new Def("korean-movies", "평점 높은 한국 영화", null,

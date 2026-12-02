@@ -33,7 +33,7 @@ class CatalogQueriesIntegrationTest {
 
     @BeforeEach
     void seed() {
-        jdbc.execute("truncate title, provider, person, netflix_top10, netflix_title_map cascade");
+        jdbc.execute("truncate title, provider, person, netflix_top10, netflix_title_map, title_award cascade");
         squidGame = title("TV", 1, "오징어 게임", "오징어 게임", "2021-09-17", 100);
         title("TV", 2, "오징어 게임: 더 챌린지", "Squid Game: The Challenge", "2023-11-22", 50);
         title("MOVIE", 3, "기생충", "Parasite", "2019-05-30", 80);
@@ -95,11 +95,29 @@ class CatalogQueriesIntegrationTest {
         assertThat(view.titleKo()).isEqualTo("오징어 게임");
         assertThat(view.providers()).extracting(TitleDetailQuery.ProviderOffer::name).containsExactly("Netflix");
         assertThat(view.reviews()).isNull();
+        assertThat(view.awards()).isEmpty();
 
         assertThat(details.seasons(squidGame)).extracting(TitleDetailQuery.SeasonView::seasonNumber)
                 .containsExactly(0, 1, 2);
         assertThat(details.seasons(squidGame).get(1).imdbScore()).isEqualTo(8.07);
         assertThat(details.find(999_999)).isEmpty();
+    }
+
+    @Test
+    void 수상_내역은_주요_시상식_수상이_먼저이고_같은_상의_후보는_뺀다() {
+        long parasite = jdbc.queryForObject("select id from title where tmdb_id = 3", Long.class);
+        jdbc.update("""
+                insert into title_award (title_id, award_qid, result, year, name_en, name_ko, ceremony) values
+                (?, 'Q1', 'WON', 2019, 'Gilde Film Price', null, null),
+                (?, 'Q102427', 'NOMINATED', 2020, 'Academy Award for Best Picture', '아카데미 작품상', '아카데미상'),
+                (?, 'Q102427', 'WON', 2020, 'Academy Award for Best Picture', '아카데미 작품상', '아카데미상'),
+                (?, 'Q277751', 'NOMINATED', 2020, 'Academy Award for Best Production Design', '아카데미 미술상', '아카데미상'),
+                (?, 'Q179808', 'WON', 2019, 'Palme d''Or', '황금종려상', '칸 영화제')
+                """, parasite, parasite, parasite, parasite, parasite);
+
+        assertThat(details.find(parasite).orElseThrow().awards())
+                .extracting(a -> a.result() + " " + (a.nameKo() != null ? a.nameKo() : a.nameEn()))
+                .containsExactly("WON 아카데미 작품상", "NOMINATED 아카데미 미술상", "WON 황금종려상", "WON Gilde Film Price");
     }
 
     private long title(String type, int tmdbId, String titleKo, String original, String released, double popularity) {

@@ -39,7 +39,7 @@ class TmdbDetailMapperTest {
     }
 
     @Test
-    void 영화_감독은_중복을_빼고_촬영감독은_제외하며_출연진은_5명까지() throws IOException {
+    void 영화_감독은_중복을_빼고_촬영감독은_제외하며_출연진은_10명까지() throws IOException {
         TitleDetail d = TmdbDetailMapper.map(1L, TitleType.MOVIE, fixture("movie-detail.json"), "KR");
 
         assertThat(d.credits()).filteredOn(c -> c.role() == Role.DIRECTOR)

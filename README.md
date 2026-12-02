@@ -37,6 +37,8 @@ npm install && npm run dev                  # http://localhost:5175
 |---|---|
 | `tmdbCollectJob` | KR OTT 목록 동기화 → OTT별 작품 목록 → 작품 상세(외부 ID·키워드·출연진·OTT·리뷰) |
 | `imdbRatingsJob` | IMDb 평점·에피소드 데이터셋 다운로드 → 우리 작품 평점 반영 → 드라마 에피소드 평점을 시즌별로 집계 (비상업 모드에서만, 약 2분) |
+| `netflixTop10Job` | 넷플릭스 공식 국가별 주간 TOP 10(공개 TSV)에서 한국 최근 8주 저장 → 영어 제목을 TMDB 검색으로 작품과 연결 (매주 수요일) |
+| `wikidataAwardsJob` | 위키데이터(CC0) SPARQL로 IMDb ID별 수상·후보 기록 수집, 주요 시상식(아카데미·칸·에미·백상 등) 구분 (매주 일요일) |
 | `reviewAnalyzeJob` | 리뷰 전처리(언어·짧은 글·중복·작품당 100개) → 로컬 Gemma 분류(5개씩 묶음, 리뷰당 약 3초) → 확신도 0.85 미만은 로컬 Qwen 재판정 → 작품별 집계 |
 | `titleSummaryJob` | 작품별 AI 한줄평 (Claude Sonnet, 키가 없으면 Gemma 31B). 리뷰가 20% 이상 늘어난 작품만 다시 생성 |
 | `normalizeJob` | 태그 사전 동기화 → 제목 정규화·초성 → 공통 장르 → 키워드→태그 → 품질점수 (몇 번 돌려도 결과 같음, 수 초) |

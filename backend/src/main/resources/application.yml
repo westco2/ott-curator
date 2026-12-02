@@ -84,6 +84,7 @@ ott:
     review-cron: "0 30 6 * * *"     # 새 리뷰 분석 → 집계
     summary-cron: "0 0 8 * * *"     # 한줄평 (한 번에 summary-max-per-run개까지)
     netflix-cron: "0 0 7 * * WED"   # 넷플릭스 공식 주간 TOP 10 (화요일 공개)
+    awards-cron: "0 0 3 * * SUN"    # 위키데이터 수상 기록 (CC0)
 
 management:
   endpoints:

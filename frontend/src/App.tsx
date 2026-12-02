@@ -46,7 +46,7 @@ function Layout() {
       </main>
       <footer className="footer muted">
         This product uses the TMDB API but is not endorsed or certified by TMDB. · Watch provider data by JustWatch.
-        · Ratings courtesy of IMDb (non-commercial use).
+        · Ratings courtesy of IMDb (non-commercial use). · Awards data from Wikidata (CC0). · Netflix Top 10 from top10.netflix.com.
       </footer>
     </>
   )

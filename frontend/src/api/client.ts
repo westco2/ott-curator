@@ -100,6 +100,16 @@ export interface TitleView {
   credits: { name: string; role: 'DIRECTOR' | 'CREATOR' | 'CAST'; character: string | null; profilePath: string | null }[]
   providers: { providerId: number; name: string; logoPath: string | null; monetization: string }[]
   reviews: ReviewSummary | null
+  awards: Award[]
+}
+
+export interface Award {
+  /** 주요 시상식 이름. null이면 그 밖의 시상식 */
+  ceremony: string | null
+  nameKo: string | null
+  nameEn: string | null
+  result: 'WON' | 'NOMINATED'
+  year: number | null
 }
 
 export interface Season {

@@ -8,43 +8,190 @@
   "runtime": 132,
   "poster_path": "/poster.jpg",
   "backdrop_path": "/backdrop.jpg",
-  "origin_country": ["KR"],
-  "production_countries": [{"iso_3166_1": "KR", "name": "South Korea"}],
+  "origin_country": [
+    "KR"
+  ],
+  "production_countries": [
+    {
+      "iso_3166_1": "KR",
+      "name": "South Korea"
+    }
+  ],
   "popularity": 35.5,
   "vote_average": 8.5,
   "vote_count": 19000,
-  "genres": [{"id": 35, "name": "코미디"}, {"id": 53, "name": "스릴러"}],
-  "external_ids": {"imdb_id": "tt6751668"},
-  "keywords": {"keywords": [{"id": 1, "name": "class"}, {"id": 2, "name": "plot twist"}]},
+  "genres": [
+    {
+      "id": 35,
+      "name": "코미디"
+    },
+    {
+      "id": 53,
+      "name": "스릴러"
+    }
+  ],
+  "external_ids": {
+    "imdb_id": "tt6751668"
+  },
+  "keywords": {
+    "keywords": [
+      {
+        "id": 1,
+        "name": "class"
+      },
+      {
+        "id": 2,
+        "name": "plot twist"
+      }
+    ]
+  },
   "credits": {
     "cast": [
-      {"id": 20738, "name": "송강호", "character": "기택", "profile_path": "/song.jpg"},
-      {"id": 2, "name": "이선균", "character": "동익"},
-      {"id": 3, "name": "조여정", "character": "연교"},
-      {"id": 4, "name": "최우식", "character": "기우"},
-      {"id": 5, "name": "박소담", "character": "기정"},
-      {"id": 6, "name": "장혜진", "character": "충숙"}
+      {
+        "id": 20738,
+        "name": "송강호",
+        "character": "기택",
+        "profile_path": "/song.jpg"
+      },
+      {
+        "id": 2,
+        "name": "이선균",
+        "character": "동익"
+      },
+      {
+        "id": 3,
+        "name": "조여정",
+        "character": "연교"
+      },
+      {
+        "id": 4,
+        "name": "최우식",
+        "character": "기우"
+      },
+      {
+        "id": 5,
+        "name": "박소담",
+        "character": "기정"
+      },
+      {
+        "id": 6,
+        "name": "장혜진",
+        "character": "충숙"
+      },
+      {
+        "id": 106,
+        "name": "배우6",
+        "character": "역6",
+        "order": 6,
+        "profile_path": null,
+        "known_for_department": "Acting"
+      },
+      {
+        "id": 107,
+        "name": "배우7",
+        "character": "역7",
+        "order": 7,
+        "profile_path": null,
+        "known_for_department": "Acting"
+      },
+      {
+        "id": 108,
+        "name": "배우8",
+        "character": "역8",
+        "order": 8,
+        "profile_path": null,
+        "known_for_department": "Acting"
+      },
+      {
+        "id": 109,
+        "name": "배우9",
+        "character": "역9",
+        "order": 9,
+        "profile_path": null,
+        "known_for_department": "Acting"
+      },
+      {
+        "id": 110,
+        "name": "배우10",
+        "character": "역10",
+        "order": 10,
+        "profile_path": null,
+        "known_for_department": "Acting"
+      },
+      {
+        "id": 111,
+        "name": "배우11",
+        "character": "역11",
+        "order": 11,
+        "profile_path": null,
+        "known_for_department": "Acting"
+      }
     ],
     "crew": [
-      {"id": 21684, "name": "봉준호", "job": "Director"},
-      {"id": 21684, "name": "봉준호", "job": "Director"},
-      {"id": 99, "name": "홍경표", "job": "Director of Photography"}
+      {
+        "id": 21684,
+        "name": "봉준호",
+        "job": "Director"
+      },
+      {
+        "id": 21684,
+        "name": "봉준호",
+        "job": "Director"
+      },
+      {
+        "id": 99,
+        "name": "홍경표",
+        "job": "Director of Photography"
+      }
     ]
   },
   "watch/providers": {
     "results": {
       "KR": {
         "link": "https://www.themoviedb.org/movie/496243/watch?locale=KR",
-        "flatrate": [{"provider_id": 8, "provider_name": "Netflix"}, {"provider_id": 356, "provider_name": "wavve"}],
-        "rent": [{"provider_id": 3, "provider_name": "Google Play Movies"}]
+        "flatrate": [
+          {
+            "provider_id": 8,
+            "provider_name": "Netflix"
+          },
+          {
+            "provider_id": 356,
+            "provider_name": "wavve"
+          }
+        ],
+        "rent": [
+          {
+            "provider_id": 3,
+            "provider_name": "Google Play Movies"
+          }
+        ]
       },
-      "US": {"flatrate": [{"provider_id": 15, "provider_name": "Hulu"}]}
+      "US": {
+        "flatrate": [
+          {
+            "provider_id": 15,
+            "provider_name": "Hulu"
+          }
+        ]
+      }
     }
   },
   "reviews": {
     "results": [
-      {"id": "rev1", "author": "critic", "content": "A masterpiece about class.", "url": "https://example.org/r1", "created_at": "2019-10-11T12:00:00.000Z"},
-      {"id": "rev2", "author": "x", "content": "", "url": null, "created_at": null}
+      {
+        "id": "rev1",
+        "author": "critic",
+        "content": "A masterpiece about class.",
+        "url": "https://example.org/r1",
+        "created_at": "2019-10-11T12:00:00.000Z"
+      },
+      {
+        "id": "rev2",
+        "author": "x",
+        "content": "",
+        "url": null,
+        "created_at": null
+      }
     ]
   }
 }
