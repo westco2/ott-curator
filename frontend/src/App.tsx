@@ -1,17 +1,20 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api, TMDB_IMAGE, type Provider, type TitleCard, type TitleType } from './api/client'
+import { api, TMDB_IMAGE, type Provider, type Sort, type TitleCard, type TitleType } from './api/client'
 
 export default function App() {
   const [type, setType] = useState<TitleType | undefined>()
   const [provider, setProvider] = useState<number | undefined>()
+  const [genre, setGenre] = useState<string | undefined>()
+  const [sort, setSort] = useState<Sort>('POPULAR')
 
   const providers = useQuery({ queryKey: ['providers'], queryFn: api.providers })
+  const genres = useQuery({ queryKey: ['genres'], queryFn: api.genres })
   const providerById = new Map((providers.data ?? []).map((p) => [p.id, p]))
 
   const titles = useInfiniteQuery({
-    queryKey: ['titles', type, provider],
-    queryFn: ({ pageParam }) => api.titles({ type, provider, page: pageParam }),
+    queryKey: ['titles', type, provider, genre, sort],
+    queryFn: ({ pageParam }) => api.titles({ type, provider, genre, sort, page: pageParam }),
     initialPageParam: 0,
     getNextPageParam: (last) => ((last.page + 1) * last.size < last.total ? last.page + 1 : undefined),
   })
@@ -30,6 +33,9 @@ export default function App() {
           <Chip active={!type} onClick={() => setType(undefined)}>전체</Chip>
           <Chip active={type === 'MOVIE'} onClick={() => setType('MOVIE')}>영화</Chip>
           <Chip active={type === 'TV'} onClick={() => setType('TV')}>드라마</Chip>
+          <span className="divider" aria-hidden />
+          <Chip active={sort === 'POPULAR'} onClick={() => setSort('POPULAR')}>인기순</Chip>
+          <Chip active={sort === 'QUALITY'} onClick={() => setSort('QUALITY')}>평점순</Chip>
         </div>
         <div className="chips">
           <Chip active={!provider} onClick={() => setProvider(undefined)}>모든 OTT</Chip>
@@ -39,6 +45,16 @@ export default function App() {
               {p.name}
             </Chip>
           ))}
+        </div>
+        <div className="chips">
+          <Chip active={!genre} onClick={() => setGenre(undefined)}>모든 장르</Chip>
+          {genres.data
+            ?.filter((g) => g.count > 0)
+            .map((g) => (
+              <Chip key={g.code} active={genre === g.code} onClick={() => setGenre(g.code)}>
+                {g.nameKo}
+              </Chip>
+            ))}
         </div>
       </nav>
 
@@ -91,10 +107,17 @@ function Card({ title, providerById }: { title: TitleCard; providerById: Map<num
       </div>
       <div className="body">
         <h2 title={title.originalTitle ?? undefined}>{title.titleKo ?? title.originalTitle}</h2>
-        <p className="muted">{year}</p>
+        <p className="muted">
+          {[year, ...title.genres.slice(0, 2)].filter(Boolean).join(' · ')}
+        </p>
         <p className="scores">
           {title.tmdbScore != null && <span>TMDB {title.tmdbScore.toFixed(1)}</span>}
           {title.imdbScore != null && <span>IMDb {title.imdbScore.toFixed(1)}</span>}
+          {title.qualityPct != null && (
+            <span className="quality" title="TMDB·IMDb 평점을 투표 수로 보정해 같은 영화/드라마 안에서 매긴 순위">
+              상위 {Math.max(1, Math.round((1 - title.qualityPct) * 100))}%
+            </span>
+          )}
         </p>
         <p className="providers">
           {title.providerIds.map((id) => {

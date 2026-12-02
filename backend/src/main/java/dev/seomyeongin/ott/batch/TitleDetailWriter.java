@@ -42,6 +42,7 @@ public class TitleDetailWriter implements ItemWriter<TitleDetail> {
             upsertRating(d);
             upsertReviews(d);
             syncProviders(d);
+            syncSeasons(d);
         }
     }
 
@@ -108,6 +109,47 @@ public class TitleDetailWriter implements ItemWriter<TitleDetail> {
                     ps.setInt(4, c.order());
                     ps.setString(5, c.character());
                 });
+    }
+
+    /** TMDB 쪽 시즌 칸만 갱신한다. IMDb 칸은 IMDb 잡이 채우므로 그대로 둔다. */
+    private void syncSeasons(TitleDetail d) {
+        if (d.type() != dev.seomyeongin.ott.domain.TitleType.TV) {
+            return;
+        }
+        jdbc.batchUpdate("""
+                insert into title_season (title_id, season_number, name, air_date, episode_count, tmdb_score, tmdb_updated_at)
+                values (?, ?, ?, ?, ?, ?, now())
+                on conflict (title_id, season_number) do update set
+                    name = excluded.name, air_date = excluded.air_date, episode_count = excluded.episode_count,
+                    tmdb_score = excluded.tmdb_score, tmdb_updated_at = now()
+                """, d.seasons(), 100, (ps, s) -> {
+                    ps.setLong(1, d.titleId());
+                    ps.setInt(2, s.number());
+                    ps.setString(3, s.name());
+                    ps.setObject(4, s.airDate());
+                    ps.setObject(5, s.episodeCount());
+                    ps.setObject(6, s.voteAverage());
+                });
+        // TMDB에서 사라진 시즌: IMDb 정보도 없으면 지우고, 있으면 TMDB 칸만 비운다
+        Integer[] numbers = d.seasons().stream().map(TitleDetail.Season::number).toArray(Integer[]::new);
+        jdbc.update(con -> {
+            var ps = con.prepareStatement("""
+                    delete from title_season
+                    where title_id = ? and season_number <> all (?) and imdb_score is null
+                    """);
+            ps.setLong(1, d.titleId());
+            ps.setArray(2, con.createArrayOf("integer", numbers));
+            return ps;
+        });
+        jdbc.update(con -> {
+            var ps = con.prepareStatement("""
+                    update title_season set tmdb_score = null, tmdb_updated_at = null
+                    where title_id = ? and season_number <> all (?)
+                    """);
+            ps.setLong(1, d.titleId());
+            ps.setArray(2, con.createArrayOf("integer", numbers));
+            return ps;
+        });
     }
 
     private void upsertRating(TitleDetail d) {

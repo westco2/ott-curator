@@ -16,6 +16,7 @@ import dev.seomyeongin.ott.source.tmdb.TitleDetail.Credit.Role;
 import dev.seomyeongin.ott.source.tmdb.TitleDetail.Named;
 import dev.seomyeongin.ott.source.tmdb.TitleDetail.ProviderOffer;
 import dev.seomyeongin.ott.source.tmdb.TitleDetail.Review;
+import dev.seomyeongin.ott.source.tmdb.TitleDetail.Season;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -61,7 +62,22 @@ public final class TmdbDetailMapper {
                 named(root.path("keywords").path(movie ? "keywords" : "results")),
                 movie ? movieCredits(root.path("credits")) : tvCredits(root),
                 providers(root.path("watch/providers").path("results").path(region)),
-                reviews(reviewsPage.path("results")));
+                reviews(reviewsPage.path("results")),
+                movie ? List.of() : seasons(root.path("seasons")));
+    }
+
+    private static List<Season> seasons(JsonNode array) {
+        List<Season> result = new ArrayList<>();
+        for (JsonNode s : array) {
+            if (!s.path("season_number").isNumber()) {
+                continue;
+            }
+            double vote = s.path("vote_average").asDouble(0);
+            result.add(new Season(s.path("season_number").asInt(), text(s.path("name")), date(s.path("air_date")),
+                    s.path("episode_count").isNumber() ? s.path("episode_count").asInt() : null,
+                    vote > 0 ? vote : null));
+        }
+        return result;
     }
 
     private static List<String> countries(JsonNode root, boolean movie) {

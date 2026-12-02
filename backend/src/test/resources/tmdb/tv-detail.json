@@ -5,24 +5,121 @@
   "original_language": "ko",
   "overview": "456억 원의 상금이 걸린 의문의 서바이벌에 참가한 사람들.",
   "first_air_date": "2021-09-17",
-  "episode_run_time": [0, 55],
+  "episode_run_time": [
+    0,
+    55
+  ],
   "number_of_seasons": 3,
   "number_of_episodes": 22,
   "poster_path": "/sq.jpg",
-  "origin_country": ["KR"],
+  "origin_country": [
+    "KR"
+  ],
   "popularity": 120.1,
   "vote_average": 7.8,
   "vote_count": 15000,
-  "genres": [{"id": 10759, "name": "Action & Adventure"}, {"id": 9648, "name": "미스터리"}],
-  "external_ids": {"imdb_id": "tt10919420"},
-  "keywords": {"results": [{"id": 10, "name": "survival"}]},
-  "created_by": [{"id": 1, "name": "황동혁", "profile_path": null}],
-  "aggregate_credits": {
-    "cast": [
-      {"id": 20, "name": "이정재", "roles": [{"character": "성기훈", "episode_count": 22}]},
-      {"id": 21, "name": "박해수", "roles": [{"character": "조상우"}]}
+  "genres": [
+    {
+      "id": 10759,
+      "name": "Action & Adventure"
+    },
+    {
+      "id": 9648,
+      "name": "미스터리"
+    }
+  ],
+  "external_ids": {
+    "imdb_id": "tt10919420"
+  },
+  "keywords": {
+    "results": [
+      {
+        "id": 10,
+        "name": "survival"
+      }
     ]
   },
-  "watch/providers": {"results": {"KR": {"flatrate": [{"provider_id": 8}], "ads": [{"provider_id": 1796}]}}},
-  "reviews": {"results": []}
+  "created_by": [
+    {
+      "id": 1,
+      "name": "황동혁",
+      "profile_path": null
+    }
+  ],
+  "aggregate_credits": {
+    "cast": [
+      {
+        "id": 20,
+        "name": "이정재",
+        "roles": [
+          {
+            "character": "성기훈",
+            "episode_count": 22
+          }
+        ]
+      },
+      {
+        "id": 21,
+        "name": "박해수",
+        "roles": [
+          {
+            "character": "조상우"
+          }
+        ]
+      }
+    ]
+  },
+  "watch/providers": {
+    "results": {
+      "KR": {
+        "flatrate": [
+          {
+            "provider_id": 8
+          }
+        ],
+        "ads": [
+          {
+            "provider_id": 1796
+          }
+        ]
+      }
+    }
+  },
+  "reviews": {
+    "results": []
+  },
+  "seasons": [
+    {
+      "air_date": "2021-09-17",
+      "episode_count": 1,
+      "id": 1,
+      "name": "스페셜",
+      "season_number": 0,
+      "vote_average": 0.0
+    },
+    {
+      "air_date": "2021-09-17",
+      "episode_count": 9,
+      "id": 2,
+      "name": "시즌 1",
+      "season_number": 1,
+      "vote_average": 7.9
+    },
+    {
+      "air_date": "2024-12-26",
+      "episode_count": 7,
+      "id": 3,
+      "name": "시즌 2",
+      "season_number": 2,
+      "vote_average": 7.2
+    },
+    {
+      "air_date": null,
+      "episode_count": 6,
+      "id": 4,
+      "name": "시즌 3",
+      "season_number": 3,
+      "vote_average": 0.0
+    }
+  ]
 }

@@ -101,4 +101,17 @@ class TmdbDetailMapperTest {
                 .extracting(TitleDetail.Credit::character).containsExactly("성기훈", "조상우");
         assertThat(d.providers()).contains(new TitleDetail.ProviderOffer(1796, Monetization.ADS));
     }
+
+    @Test
+    void 드라마는_시즌별_점수를_가져오고_투표가_없는_0점은_null로() throws IOException {
+        TitleDetail d = TmdbDetailMapper.map(2L, TitleType.TV, fixture("tv-detail.json"), "KR");
+
+        assertThat(d.seasons()).extracting(TitleDetail.Season::number).containsExactly(0, 1, 2, 3);
+        assertThat(d.seasons().get(1)).isEqualTo(new TitleDetail.Season(1, "시즌 1", LocalDate.of(2021, 9, 17), 9, 7.9));
+        assertThat(d.seasons().get(0).voteAverage()).isNull();
+        assertThat(d.seasons().get(3).voteAverage()).isNull();
+        assertThat(d.seasons().get(3).airDate()).isNull();
+
+        assertThat(TmdbDetailMapper.map(1L, TitleType.MOVIE, fixture("movie-detail.json"), "KR").seasons()).isEmpty();
+    }
 }

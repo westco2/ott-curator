@@ -44,7 +44,7 @@ ott:
       - Coupang Play
       - Disney Plus
       - Watcha
-      - Apple TV Plus
+      - Apple TV          # Apple TV+ (TMDB가 2025년에 'Apple TV'로 이름 변경, provider 350)
       - Amazon Prime Video
     monetization-types: flatrate        # 구독형만 (rent · buy 제외)
     max-pages-per-query: 500            # TMDB discover 최대 500페이지(1만 건)
@@ -52,11 +52,13 @@ ott:
   imdb:
     enabled: true
     ratings-url: https://datasets.imdbws.com/title.ratings.tsv.gz
+    episodes-url: https://datasets.imdbws.com/title.episode.tsv.gz   # 에피소드 → 시리즈·시즌 (시즌 평점용)
     data-dir: ${OTT_DATA_DIR:data}
   schedule:
     enabled: ${OTT_SCHEDULE_ENABLED:false}   # 매일 자동 수집 (기본 꺼짐)
     tmdb-cron: "0 0 4 * * *"
     imdb-cron: "0 30 5 * * *"
+    normalize-cron: "0 0 6 * * *"   # 수집이 끝난 뒤 정규화
 
 management:
   endpoints:

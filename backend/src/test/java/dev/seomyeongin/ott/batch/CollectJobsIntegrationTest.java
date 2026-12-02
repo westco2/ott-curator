@@ -143,6 +143,7 @@ class CollectJobsIntegrationTest {
     @Test
     void IMDb_잡은_우리_DB에_있는_작품의_평점만_반영한다() throws Exception {
         runAndWait(TmdbCollectJobConfig.JOB_NAME);
+        writeEpisodesFile("");
         writeRatingsFile("""
                 tconst\taverageRating\tnumVotes
                 tt0000001\t5.7\t2100
@@ -162,6 +163,47 @@ class CollectJobsIntegrationTest {
         assertThat(jdbc.queryForMap("select score, vote_count from rating_raw where title_id = ? and source = 'IMDB'",
                 titleId(TitleType.MOVIE, 496243)))
                 .containsEntry("vote_count", 1000000);
+    }
+
+    @Test
+    void 드라마_시즌별로_TMDB_시즌_점수와_IMDb_에피소드_평균을_모은다() throws Exception {
+        runAndWait(TmdbCollectJobConfig.JOB_NAME);
+        long squidGame = titleId(TitleType.TV, 93405);
+        // TMDB: 시즌 0~3, 투표 없는 시즌(0.0)은 null
+        assertThat(jdbc.queryForList("select season_number || ':' || coalesce(tmdb_score::text, '-') from title_season where title_id = ? order by season_number",
+                String.class, squidGame)).containsExactly("0:-", "1:7.90", "2:7.20", "3:-");
+
+        writeEpisodesFile("""
+                tt0000101\ttt10919420\t1\t1
+                tt0000102\ttt10919420\t1\t2
+                tt0000201\ttt10919420\t2\t1
+                tt0000301\ttt10919420\t\\N\t\\N
+                tt0000401\ttt10919420\t4\t1
+                tt0000999\ttt0000001\t1\t1
+                """);
+        writeRatingsFile("""
+                tconst\taverageRating\tnumVotes
+                tt10919420\t8.0\t600000
+                tt0000101\t8.0\t1000
+                tt0000102\t9.0\t500
+                tt0000201\t7.0\t300
+                tt0000301\t6.0\t100
+                tt0000401\t8.0\t1000
+                tt0000999\t5.0\t100
+                """);
+        JobExecution execution = runAndWait(ImdbRatingsJobConfig.JOB_NAME);
+        assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+
+        // 시즌 번호 없는 에피소드 · 모르는 시리즈의 에피소드는 버린다
+        assertThat(jdbc.queryForList("select tconst from imdb_episode order by 1", String.class))
+                .containsExactly("tt0000101", "tt0000102", "tt0000201", "tt0000401");
+        // 시즌 1 = (8.0 + 9.0) / 2 (투표 가중 아님), 시즌 4는 IMDb에만 있음
+        assertThat(jdbc.queryForList("""
+                select season_number || ':' || coalesce(tmdb_score::text, '-') || ':' || coalesce(imdb_score::text, '-')
+                       || ':' || coalesce(imdb_votes::text, '-') || ':' || coalesce(imdb_rated_episodes::text, '-')
+                from title_season where title_id = ? order by season_number
+                """, String.class, squidGame))
+                .containsExactly("0:-:-:-:-", "1:7.90:8.50:1500:2", "2:7.20:7.00:300:1", "3:-:-:-:-", "4:-:8.00:1000:1");
     }
 
     // ---- helpers
@@ -184,6 +226,18 @@ class CollectJobsIntegrationTest {
     private List<String> offers(long titleId) {
         return jdbc.queryForList("select provider_id || ':' || monetization from title_provider where title_id = ?",
                 String.class, titleId);
+    }
+
+    private void writeEpisodesFile(String rows) throws IOException {
+        writeGzip("imdb/title.episode.tsv.gz", "tconst\tparentTconst\tseasonNumber\tepisodeNumber\n" + rows);
+    }
+
+    private void writeGzip(String relative, String content) throws IOException {
+        Path file = dataDir.resolve(relative);   // 방금 만든 파일이라 다운로드 단계는 건너뜀
+        Files.createDirectories(file.getParent());
+        try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(file))) {
+            out.write(content.getBytes(StandardCharsets.UTF_8));
+        }
     }
 
     private void writeRatingsFile(String tsv) throws IOException {

@@ -42,16 +42,27 @@ public class ImdbDatasetDownloader {
         return props.dataDir().resolve("imdb/title.ratings.tsv.gz");
     }
 
+    public Path episodesFile() {
+        return props.dataDir().resolve("imdb/title.episode.tsv.gz");
+    }
+
     public Path downloadRatings() throws IOException, InterruptedException {
-        Path target = ratingsFile();
+        return download(props.ratingsUrl(), ratingsFile());
+    }
+
+    public Path downloadEpisodes() throws IOException, InterruptedException {
+        return download(props.episodesUrl(), episodesFile());
+    }
+
+    private Path download(String url, Path target) throws IOException, InterruptedException {
         if (Files.exists(target)
                 && Files.getLastModifiedTime(target).toInstant().isAfter(Instant.now().minus(FRESH_FOR))) {
-            log.info("IMDb 평점 파일이 최신이라 다시 받지 않습니다: {}", target);
+            log.info("IMDb 파일이 최신이라 다시 받지 않습니다: {}", target);
             return target;
         }
         Files.createDirectories(target.getParent());
         Path tmp = target.resolveSibling(target.getFileName() + ".part");
-        HttpRequest request = HttpRequest.newBuilder(URI.create(props.ratingsUrl()))
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofMinutes(5))
                 .GET().build();
         HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
@@ -62,7 +73,7 @@ public class ImdbDatasetDownloader {
             Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
         }
         Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        log.info("IMDb 평점 파일 다운로드 완료: {} ({} KB)", target, Files.size(target) / 1024);
+        log.info("IMDb 파일 다운로드 완료: {} ({} KB)", target, Files.size(target) / 1024);
         return target;
     }
 }

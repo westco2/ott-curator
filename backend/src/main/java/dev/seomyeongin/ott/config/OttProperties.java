@@ -33,10 +33,10 @@ public record OttProperties(
         }
     }
 
-    public record Imdb(boolean enabled, String ratingsUrl, Path dataDir) {
+    public record Imdb(boolean enabled, String ratingsUrl, String episodesUrl, Path dataDir) {
     }
 
-    public record Schedule(boolean enabled, String tmdbCron, String imdbCron) {
+    public record Schedule(boolean enabled, String tmdbCron, String imdbCron, String normalizeCron) {
     }
 
     /** IMDb 공식 데이터셋은 비상업용 라이선스라 상업 모드에서는 쓰지 않는다. */

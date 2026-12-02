@@ -31,6 +31,11 @@ public class CollectScheduler {
         }
     }
 
+    @Scheduled(cron = "${ott.schedule.normalize-cron}")
+    void normalize() {
+        run(NormalizeJobConfig.JOB_NAME);
+    }
+
     private void run(String jobName) {
         try {
             jobs.start(jobName);

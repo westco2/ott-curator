@@ -36,7 +36,8 @@ npm install && npm run dev                  # http://localhost:5175
 | 잡 | 내용 |
 |---|---|
 | `tmdbCollectJob` | KR OTT 목록 동기화 → OTT별 작품 목록 → 작품 상세(외부 ID·키워드·출연진·OTT·리뷰) |
-| `imdbRatingsJob` | IMDb 공식 평점 데이터셋 다운로드 → 우리 DB에 있는 작품만 평점 반영 (비상업 모드에서만) |
+| `imdbRatingsJob` | IMDb 평점·에피소드 데이터셋 다운로드 → 우리 작품 평점 반영 → 드라마 에피소드 평점을 시즌별로 집계 (비상업 모드에서만, 약 2분) |
+| `normalizeJob` | 태그 사전 동기화 → 제목 정규화·초성 → 공통 장르 → 키워드→태그 → 품질점수 (몇 번 돌려도 결과 같음, 수 초) |
 
 ```bash
 curl -u admin:비밀번호 -X POST localhost:8097/api/admin/jobs/tmdbCollectJob   # 실행 (비동기)
@@ -44,7 +45,22 @@ curl -u admin:비밀번호 localhost:8097/api/admin/jobs                        
 curl -u admin:비밀번호 -X POST localhost:8097/api/admin/jobs/executions/{id}/restart  # 실패한 실행 이어서
 ```
 
-TMDB 잡을 먼저 실행해 작품을 모은 뒤 IMDb 잡을 실행한다. 매일 자동 실행은 `OTT_SCHEDULE_ENABLED=true`로 켠다 (기본 꺼짐).
+TMDB 잡 → IMDb 잡 → 정규화 잡 순서로 실행한다. 매일 자동 실행은 `OTT_SCHEDULE_ENABLED=true`로 켠다 (기본 꺼짐).
+
+## 정규화 (Step 2)
+
+- **공통 장르** 19개: TMDB 영화 장르와 TV 묶음 장르("Action & Adventure" → 액션+모험)를 한 체계로. 매핑은 `V2__normalize.sql`.
+- **태그 사전**: `backend/src/main/resources/normalize/tags.tsv` (code · 한글 이름 · 분류 · 동의어). TMDB 키워드를 동의어로 태그에 연결한다.
+  사전에 없는 키워드 중 5편 이상에 붙은 것은 `tag_candidate`에 빈도순으로 쌓인다 → 보고 사전에 추가한 뒤 잡을 다시 돌린다.
+- **품질점수**(`title_quality`): 소스·영화/드라마별로 투표 수 보정(Bayesian, m=투표 수 중앙값·최소 50) → 백분위 →
+  투표 신뢰도로 가중 평균하되 "중간" 가상 의견을 섞어 표가 적은 작품이 과장되지 않게 한다. 장르 안 백분위(`genre_pct`)도 함께 계산.
+- **작품 매칭**(`TitleMatcher`·`TitleMatchService`): 외부 소스 작품을 제목 유사도·연도·감독·종류로 점수화, 0.9 이상만 자동 연결하고
+  나머지는 `match_queue`로. 왓챠피디아 등 국내 평점 소스를 붙일 때 쓴다.
+
+- **시즌 평점**(`title_season`): TMDB 시즌 평균 점수(투표 수 없음)와 IMDb 에피소드 평점의 시즌 평균(투표 수·평가된 회차 수 포함)을
+  나란히 저장한다. 두 소스의 시즌 번호가 다를 수 있다(예: 종이의 집은 IMDb 5시즌, TMDB 3시즌)는 점에 주의.
+
+API: `GET /api/genres`, `GET /api/titles?type&provider&genre&sort=POPULAR|QUALITY&page&size`
 
 ## 테스트
 

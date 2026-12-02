@@ -1,0 +1,131 @@
+# 태그 사전 v1. 형식: code<TAB>한글 이름<TAB>분류<TAB>동의어1|동의어2|...
+# 동의어는 TMDB 키워드(영문 소문자)와 이후 LLM이 뽑는 표현. 한 표현이 여러 태그에 걸려도 된다.
+# 분류: SOURCE(원작) FORMAT(형식) THEME(소재) SETTING(배경) MOOD(분위기) STYLE(기타)
+# 바꾼 뒤 normalizeJob을 실행하면 DB 사전과 작품 태그가 다시 맞춰진다.
+based_novel	소설 원작	SOURCE	based on novel or book|based on young adult novel|based on short story|based on web novel|based on light novel
+based_comic	만화·웹툰 원작	SOURCE	based on manga|based on comic|based on webcomic or webtoon|based on graphic novel|based on comic book|webtoon|based on manhwa
+based_true_story	실화 바탕	SOURCE	based on true story|true crime|biography|based on real person|historical figure|biopic
+based_game	게임 원작	SOURCE	based on video game
+remake	리메이크	SOURCE	remake|reboot|based on movie|based on tv series
+sequel	속편·시리즈	SOURCE	sequel|prequel|spin off|franchise
+based_play	뮤지컬·연극 원작	SOURCE	based on play or musical
+based_fairytale	동화 원작	SOURCE	fairy tale|based on children's book|based on fairy tale
+anime	일본 애니	FORMAT	anime|shounen|seinen|shoujo|josei|mecha
+adult_animation	성인 애니	FORMAT	adult animation
+cg_animation	3D 애니	FORMAT	3d animation|computer animation
+miniseries	미니시리즈	FORMAT	miniseries|limited series
+anthology	옴니버스	FORMAT	anthology|omnibus
+short_film	단편	FORMAT	short film
+standup	스탠드업 코미디	FORMAT	stand-up comedy
+sitcom	시트콤	FORMAT	sitcom
+variety	예능	FORMAT	variety show|reality show|dating show|competition|game show|talk show|survival show|audition
+musical	뮤지컬	FORMAT	musical
+found_footage	페이크 다큐	FORMAT	found footage|mockumentary
+black_white	흑백	FORMAT	black and white
+web_series	웹드라마	FORMAT	web series
+docu_nature	자연 다큐	FORMAT	nature documentary|wildlife
+docu_music	음악 다큐	FORMAT	music documentary|concert film
+docu_sports	스포츠 다큐	FORMAT	sports documentary
+behind_scenes	메이킹	FORMAT	behind the scenes|filmmaking|making of
+romcom	로맨틱 코미디	THEME	romcom|romantic comedy
+first_love	첫사랑	THEME	first love|childhood friends|childhood sweetheart
+love_triangle	삼각관계	THEME	love triangle
+forbidden_love	금지된 사랑	THEME	forbidden love|extramarital affair|infidelity|adultery
+slow_burn	천천히 스며드는 로맨스	THEME	slow burn romance|friends to lovers|unrequited love
+enemies_lovers	혐관 로맨스	THEME	enemies to lovers|love-hate relationship|opposites attract
+contract_relationship	계약·정략 관계	THEME	arranged marriage|contract marriage|fake relationship|marriage of convenience|cohabitation
+age_gap	연상연하	THEME	older woman younger man relationship|age-gap relationship|age difference
+bl	BL	THEME	boys' love (bl)|gay romance|gay theme
+gl	GL	THEME	girls' love (gl)|lesbian|lesbian relationship
+lgbt	LGBTQ	THEME	lgbt|lgbtq|transgender|queer
+coming_of_age	성장	THEME	coming of age|youth|teenager|teenage girl|teenage boy|adolescence|teen drama
+school	학교	THEME	high school|school|school life|japanese high school|high school student|bukatsu|university|college|teacher|student|school club
+friendship	우정	THEME	friendship|best friend|female friendship|male friendship|bromance|friends|teamwork
+family	가족	THEME	family|family relationships|parent child relationship|father daughter relationship|father son relationship|mother daughter relationship|mother son relationship|sibling relationship|brother sister relationship|brother brother relationship|dysfunctional family|single mother|single father|twins|mother|father|daughter
+marriage	결혼·부부	THEME	marriage|husband wife relationship|married couple|wedding|divorce|marriage crisis
+revenge	복수	THEME	revenge|vengeance
+murder	살인 사건	THEME	murder|murder mystery|murder investigation|killer|homicide
+serial_killer	연쇄살인	THEME	serial killer|psychopath|slasher|sociopath
+investigation	수사	THEME	investigation|detective|police detective|police|police officer|fbi|cold case|criminal investigation|prosecutor
+heist	케이퍼·강도	THEME	heist|robbery|thief|con artist|bank robbery|swindle
+organized_crime	조직 범죄	THEME	organized crime|gangster|mafia|gang|yakuza|triad|gangster boss
+spy	첩보	THEME	spy|espionage|secret agent|central intelligence agency (cia)|undercover|mi6|north korea
+assassin	킬러	THEME	assassin|hitman|contract killer
+legal	법정	THEME	lawyer|courtroom|trial|legal drama|court case|judge
+medical	의학	THEME	doctor|hospital|medical drama|nurse|surgeon|medicine|medical
+workplace	직장	THEME	workplace|office|co-workers relationship|business|company|office worker|corporate
+chaebol	재벌	THEME	chaebol|rich family|wealth|tycoon|heir|heiress
+politics	정치	THEME	politics|politician|election|president|power struggle|corruption|conspiracy|political thriller|political
+military	군대·전쟁	THEME	military|soldier|war|battle|world war ii|world war i|army|navy|korean war|vietnam war|nazi
+survival	생존	THEME	survival|disaster|escape|stranded|death game|disaster movie
+dystopia	디스토피아	THEME	dystopia|post-apocalyptic future|apocalypse|totalitarianism|end of the world
+zombie	좀비	THEME	zombie|zombie apocalypse|undead
+time_travel	타임슬립	THEME	time travel|time loop|time slip|time paradox
+reincarnation	환생·회귀	THEME	reincarnation|regression|past life|rebirth|second life
+superpower	초능력	THEME	super power|supernatural power|mutant|telekinesis|superhuman strength
+superhero	슈퍼히어로	THEME	superhero|marvel cinematic universe (mcu)|dc extended universe (dceu)|superhero team
+magic	마법	THEME	magic|witch|wizard|sorcery|magician|spell
+supernatural	초자연	THEME	supernatural|ghost|spirit|demon|curse|exorcism|possession|haunted house|shaman|grim reaper
+vampire	뱀파이어	THEME	vampire
+monster	괴수·크리처	THEME	monster|creature|kaiju|dragon|shark|giant monster|dinosaur
+space_alien	우주·외계인	THEME	alien|alien invasion|space|outer space|astronaut|spaceship|space travel
+ai_robot	AI·로봇	THEME	artificial intelligence (a.i.)|robot|android|cyborg|mecha
+martial_arts	무술·무협	THEME	martial arts|kung fu|wuxia|xianxia|sword fight|samurai|swordsman
+sports	스포츠	THEME	sports|football (soccer)|basketball|baseball|boxing|volleyball|tennis|racing|sports team
+music_idol	음악·아이돌	THEME	music|k-pop|idol|idol group|singer|musician|band|dance|concert|rock band
+food	음식·요리	THEME	food|cooking|chef|restaurant|baking|gourmet
+animals	동물	THEME	animals|dog|cat|anthropomorphism|pet|horse
+travel	여행	THEME	travel|road trip|journey|vacation|backpacking
+holiday	크리스마스·명절	THEME	christmas|holiday|halloween|new year's eve|thanksgiving|christmas eve
+mental_health	마음의 병	THEME	mental illness|depression|trauma|grief|loss of loved one|suicide|loneliness|anxiety|ptsd
+illness	투병	THEME	cancer|terminal illness|disease|illness
+amnesia	기억상실	THEME	amnesia|memory loss
+hidden_identity	숨겨진 정체	THEME	hidden identity|secret identity|double life|cross dressing|disguise|impostor
+bullying	학교폭력	THEME	bullying|school violence|school bullying
+social_issue	사회 문제	THEME	racism|poverty|class|class differences|inequality|social commentary|discrimination|sexism|immigration|social class
+drugs	마약	THEME	drugs|drug dealer|drug cartel|drug addiction|narcotics
+prison	감옥	THEME	prison|prison escape|inmate|prisoner
+terrorism	테러·인질	THEME	terrorism|terrorist|bomb|hostage|hostage situation
+kidnapping	납치·실종	THEME	kidnapping|missing person|abduction|disappearance
+religion	종교·사이비	THEME	religion|cult|church|god|priest
+royalty	왕실·궁중	THEME	royalty|princess|prince|king|queen|palace|emperor|crown prince
+journalism	언론	THEME	journalist|journalism|newspaper|reporter|news
+artist	예술가	THEME	writer|artist|painter|novelist|actor|actress
+adult	성인 취향	THEME	softcore|erotic|ecchi|sex|nudity|erotic thriller
+gore	잔혹	THEME	gore|violence|torture|brutality|splatter|body horror
+second_chance	재회·두 번째 기회	THEME	second chance|reunion|reconciliation
+psychological	심리전	THEME	psychological|psychological thriller|mind game|manipulation|obsession|gaslighting
+twist	반전	THEME	plot twist|twist ending|surprise ending|unreliable narrator
+whodunit	추리	THEME	mystery|murder mystery|whodunit|detective|puzzle|locked room mystery
+noir	누아르	THEME	neo-noir|film noir|noir
+dark_fantasy	다크 판타지	THEME	dark fantasy
+other_world	이세계·평행세계	THEME	fantasy world|isekai|parallel world|alternate universe|another world
+countryside	시골·전원	SETTING	countryside|village|small town|rural|farm|rural area
+setting_korea	한국 배경	SETTING	seoul, south korea|south korea|korea|busan, south korea
+setting_japan	일본 배경	SETTING	japan|tokyo, japan|osaka, japan|kyoto, japan
+setting_usa	미국 배경	SETTING	new york city|los angeles, california|california|usa|texas|chicago, illinois|las vegas
+setting_europe	유럽 배경	SETTING	london, england|england|paris, france|france|italy|germany|spain|europe|scotland|ireland
+setting_china	중화권 배경	SETTING	china|hong kong|shanghai, china|beijing, china|taiwan
+joseon	조선·고려	SETTING	joseon dynasty (1392–1910)|joseon dynasty|goryeo dynasty|korean history|three kingdoms of korea
+period	시대극	SETTING	historical|historical fiction|period drama|costume drama|historical drama|historical romance|19th century|18th century|ancient china|medieval|ancient rome|ancient greece
+era_80s_90s	80·90년대	SETTING	1980s|1990s
+era_mid_century	20세기 중반	SETTING	1930s|1940s|1950s|1960s|1970s
+island_sea	섬·바다	SETTING	island|beach|sea|ocean|ship|submarine
+future	근미래	SETTING	future|near future|cyberpunk|futuristic
+mood_funny	웃긴	MOOD	hilarious|amused|witty|playful|absurd|comedy|parody|cheerful|joyful|slapstick
+mood_dark_comedy	블랙코미디	MOOD	dark comedy|black comedy|satire
+mood_tense	긴장감 넘치는	MOOD	suspenseful|intense|tense|suspense|thriller|anxious|shocking|nail-biting|mysterious
+mood_heartwarming	따뜻한	MOOD	comforting|hopeful|heartwarming|inspirational|healing|compassionate|empathetic|sympathetic|loving|appreciative|admiring|adoring|feel-good|heartfelt
+mood_sad	슬픈	MOOD	tragedy|tragic|sad|depressing|melancholy|melodrama|melodramatic|sentimental|tearjerker
+mood_romantic	설레는	MOOD	romantic|romance|love|love at first sight|intimate|sweet
+mood_light	가볍게 보기 좋은	MOOD	lighthearted|whimsical|slice of life|cozy|relaxing
+mood_thoughtful	생각할 거리	MOOD	philosophical|thoughtful|complex|ambiguous|surrealism|existentialism|thought-provoking
+mood_exciting	짜릿한	MOOD	excited|enthusiastic|bold|audacious|action|action hero|shootout|car chase|explosion|fight|fighting
+mood_scary	무서운	MOOD	horror|supernatural horror|scary|creepy|terrifying|jump scare|horrified
+mood_dramatic	드라마틱한	MOOD	dramatic|rivalry|betrayal|jealousy|power struggle
+mood_nostalgic	향수를 부르는	MOOD	nostalgic|nostalgia
+for_kids	아이와 함께	STYLE	kids|children|cartoon|children's adventure|preschool
+female_lead	여성 주인공	STYLE	female protagonist|strong female lead|female hero
+woman_director	여성 감독	STYLE	woman director
+post_credits	쿠키 영상	STYLE	duringcreditsstinger|aftercreditsstinger
+independent	독립영화	STYLE	independent film|low budget

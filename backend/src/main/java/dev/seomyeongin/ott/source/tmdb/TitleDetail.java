@@ -35,7 +35,8 @@ public record TitleDetail(
         List<Named> keywords,
         List<Credit> credits,
         List<ProviderOffer> providers,
-        List<Review> reviews) {
+        List<Review> reviews,
+        List<Season> seasons) {
 
     public record Named(int id, String name) {
     }
@@ -47,11 +48,15 @@ public record TitleDetail(
     public record ProviderOffer(int providerId, Monetization monetization) {
     }
 
+    /** TMDB 시즌 요약. voteAverage는 투표가 없으면 null (TMDB는 0.0을 준다) */
+    public record Season(int number, String name, LocalDate airDate, Integer episodeCount, Double voteAverage) {
+    }
+
     public record Review(String externalId, String author, String content, String url, Instant createdAt) {
     }
 
     public static TitleDetail notFound(long titleId, TitleType type, int tmdbId) {
         return new TitleDetail(titleId, type, tmdbId, true, null, null, null, null, null, null, null, null, null,
-                null, null, List.of(), null, null, null, List.of(), List.of(), List.of(), List.of(), List.of());
+                null, null, List.of(), null, null, null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 }
