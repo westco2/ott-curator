@@ -4,17 +4,19 @@ import { TMDB_IMAGE, type HomeRow } from '../api/client'
 import { QualityBadge } from './TitleCardView'
 
 const GAP = 12
-/** 카드 최소 너비: 좁은 화면에서는 작게 해서 한 화면에 3장 이상 */
-const minCard = (width: number) => (width < 600 ? 104 : 150)
+/** 카드 최소 너비: 좁은 화면에서는 작게 해서 한 화면에 3장 이상, 아주 넓은 화면에서는 조금 크게 */
+const minCard = (width: number) => (width < 600 ? 104 : width < 1600 ? 150 : 180)
 
 /**
- * 홈의 가로 줄. 스크롤 대신 한 화면(페이지) 단위로 미끄러지듯 넘어간다.
- * 좌우 화살표 · 스와이프(드래그) · 키보드 포커스 이동으로 넘기고, 오른쪽 위 막대로 몇 번째 화면인지 보여준다.
+ * 홈의 가로 줄. 화살표를 누르면 카드가 한 칸씩 미끄러지고, 끌거나 가로로 스크롤하면 그만큼 여러 칸 이동해
+ * 카드 위치에 멈춘다. 첫 카드 · 마지막 카드를 넘어서는 밀리지 않는다. 오른쪽 위 막대는 전체 중 지금 보이는 구간.
+ * 카드에 마우스를 올리면 평점 · 상위 % · 장르가 포스터 위에 뜬다.
  */
 export function Row({ row }: { row: HomeRow }) {
   const viewport = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
-  const [page, setPage] = useState(0)
+  /** 화면 맨 왼쪽에 보이는 카드 번호 */
+  const [start, setStart] = useState(0)
   const [drag, setDrag] = useState<{ startX: number; dx: number } | null>(null)
   const moved = useRef(false)
 
@@ -27,18 +29,59 @@ export function Row({ row }: { row: HomeRow }) {
     return () => observer.disconnect()
   }, [])
 
-  const perPage = Math.max(2, Math.floor((width + GAP) / (minCard(width) + GAP)))
+  // 아주 넓은 화면에서 작품 수(TOP 10)보다 칸이 많으면 오른쪽이 비므로, 그때는 카드를 키워 줄을 채운다
+  const perPage = Math.max(2, Math.min(row.items.length, Math.floor((width + GAP) / (minCard(width) + GAP))))
   const cardWidth = width > 0 ? (width - GAP * (perPage - 1)) / perPage : minCard(width)
-  const pages = Math.max(1, Math.ceil(row.items.length / perPage))
-  const current = Math.min(page, pages - 1)
+  const step = cardWidth + GAP
+  const maxStart = Math.max(0, row.items.length - perPage)
+  const current = Math.min(start, maxStart)
 
   useEffect(() => {
-    if (page > pages - 1) setPage(pages - 1)
-  }, [page, pages])
+    if (start > maxStart) setStart(maxStart)
+  }, [start, maxStart])
 
-  const go = (next: number) => setPage(Math.max(0, Math.min(pages - 1, next)))
-  const offset = -current * (width + GAP) + (drag?.dx ?? 0)
+  const go = (next: number) => setStart(Math.max(0, Math.min(maxStart, next)))
+  const offset = -current * step + (drag?.dx ?? 0)
   const top10 = row.kind === 'TOP10'
+
+  /** 끌기 · 가로 스크롤이 끝났을 때: 움직인 거리만큼 여러 칸 이동하고 가장 가까운 카드에 멈춘다. 1/4칸만 움직여도 한 칸은 넘어간다 */
+  const settle = (dx: number) => {
+    const cards = dx / step
+    const n = Math.abs(cards) < 0.25 ? 0 : Math.sign(cards) * Math.max(1, Math.round(Math.abs(cards)))
+    go(current - n)
+    setDrag(null)
+  }
+  /** 첫 카드 · 마지막 카드를 넘어서는 움직이지 않는다 */
+  const damp = (dx: number) => Math.max(-(maxStart - current) * step, Math.min(current * step, dx))
+
+  // 가로 스크롤(트랙패드 좌우 쓸기, Shift + 휠). 브라우저 '뒤로 가기' 제스처를 막으려면 passive가 아닌 리스너가 필요하다
+  const latest = useRef({ settle, damp })
+  latest.current = { settle, damp }
+  const wheel = useRef({ acc: 0, timer: 0 })
+  useEffect(() => {
+    const el = viewport.current
+    if (!el) return
+    const state = wheel.current
+    const onWheel = (e: WheelEvent) => {
+      const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+      const delta = horizontal ? e.deltaX : e.shiftKey ? e.deltaY : 0
+      if (!delta) return // 위아래 휠은 페이지 스크롤
+      e.preventDefault()
+      // 끝에 닿은 뒤 더 민 양은 쌓지 않는다 (반대로 돌아올 때 바로 움직이도록)
+      state.acc = -latest.current.damp(-(state.acc + (e.deltaMode === 1 ? delta * 40 : delta)))
+      setDrag({ startX: 0, dx: -state.acc })
+      window.clearTimeout(state.timer)
+      state.timer = window.setTimeout(() => {
+        latest.current.settle(-state.acc)
+        state.acc = 0
+      }, 140)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', onWheel)
+      window.clearTimeout(state.timer)
+    }
+  }, [])
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
@@ -52,16 +95,10 @@ export function Row({ row }: { row: HomeRow }) {
       moved.current = true
       ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     }
-    // 처음 · 마지막 화면에서는 끝에 닿은 느낌만 나도록 덜 움직인다
-    const edge = (current === 0 && dx > 0) || (current === pages - 1 && dx < 0)
-    setDrag({ ...drag, dx: edge ? dx / 4 : dx })
+    setDrag({ ...drag, dx: damp(dx) })
   }
   const onPointerUp = () => {
-    if (!drag) return
-    const threshold = Math.min(80, width / 6)
-    if (drag.dx < -threshold) go(current + 1)
-    else if (drag.dx > threshold) go(current - 1)
-    setDrag(null)
+    if (drag) settle(drag.dx)
   }
 
   return (
@@ -69,11 +106,14 @@ export function Row({ row }: { row: HomeRow }) {
       <header className="row-head">
         <h2 id={`row-${row.key}`}>{row.title}</h2>
         {row.subtitle && <span className="muted">{row.subtitle}</span>}
-        {pages > 1 && (
-          <span className="row-pages" aria-hidden>
-            {Array.from({ length: pages }, (_, i) => (
-              <span key={i} className={i === current ? 'on' : undefined} />
-            ))}
+        {maxStart > 0 && (
+          <span className="row-progress" aria-hidden>
+            <span
+              style={{
+                width: `${(perPage / row.items.length) * 100}%`,
+                left: `${(current / row.items.length) * 100}%`,
+              }}
+            />
           </span>
         )}
       </header>
@@ -103,9 +143,17 @@ export function Row({ row }: { row: HomeRow }) {
           >
             {row.items.map((t, i) => {
               const rank = row.ranks?.[i] ?? i + 1
-              const visible = Math.floor(i / perPage) === current
+              const visible = i >= current && i < current + perPage
               return (
-                <li key={t.id} style={{ width: cardWidth }} onFocus={() => go(Math.floor(i / perPage))}>
+                <li
+                  key={t.id}
+                  style={{ width: cardWidth }}
+                  onFocus={() => {
+                    // 키보드로 화면 밖 카드에 가면 그 카드가 보이도록 당긴다
+                    if (i < current) go(i)
+                    else if (i >= current + perPage) go(i - perPage + 1)
+                  }}
+                >
                   <Link
                     to={`/title/${t.id}`}
                     className="row-card"
@@ -115,7 +163,19 @@ export function Row({ row }: { row: HomeRow }) {
                   >
                     <span className="row-poster">
                       {top10 && <span className="rank" aria-hidden>{rank}</span>}
-                      {t.posterPath && <img src={`${TMDB_IMAGE}/w342${t.posterPath}`} alt="" loading="lazy" draggable={false} />}
+                      {t.posterPath && (
+                        <img src={`${TMDB_IMAGE}/w342${t.posterPath}`} alt="" loading="lazy" draggable={false} />
+                      )}
+                      <span className="row-hover" aria-hidden>
+                        <span className="row-hover-scores">
+                          {t.tmdbScore != null && <span><b>TMDB</b> {t.tmdbScore.toFixed(1)}</span>}
+                          {t.imdbScore != null && <span><b>IMDb</b> {t.imdbScore.toFixed(1)}</span>}
+                        </span>
+                        {t.qualityPct != null && (
+                          <span className="row-hover-quality">상위 {Math.max(1, Math.round((1 - t.qualityPct) * 100))}%</span>
+                        )}
+                        {t.genres.length > 0 && <span className="row-hover-genres">{t.genres.slice(0, 3).join(' · ')}</span>}
+                      </span>
                     </span>
                     <span className="row-title">
                       {top10 && <span className="sr-only">{rank}위 </span>}
@@ -131,7 +191,7 @@ export function Row({ row }: { row: HomeRow }) {
             })}
           </ol>
         </div>
-        {current < pages - 1 && (
+        {current < maxStart && (
           <button className="row-arrow right" onClick={() => go(current + 1)} aria-label={`${row.title} 다음`}>›</button>
         )}
       </div>
