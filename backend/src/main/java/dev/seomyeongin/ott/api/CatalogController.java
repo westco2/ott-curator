@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,10 +27,49 @@ public class CatalogController {
 
     private final ProviderRepository providers;
     private final TitleQueryRepository titles;
+    private final TitleDetailQuery details;
+    private final HomeRows home;
 
-    public CatalogController(ProviderRepository providers, TitleQueryRepository titles) {
+    public CatalogController(ProviderRepository providers, TitleQueryRepository titles, TitleDetailQuery details,
+            HomeRows home) {
         this.providers = providers;
         this.titles = titles;
+        this.details = details;
+        this.home = home;
+    }
+
+    /** 홈 화면의 가로 줄들 (OTT별 인기 TOP 10, 새로 나온 작품, 주제별) */
+    @GetMapping("/home")
+    public List<HomeRows.Row> home() {
+        return home.rows();
+    }
+
+    /** 제목 검색 (한글 제목 · 원제 · 초성). 자동완성은 limit을 작게 */
+    @GetMapping("/search")
+    public List<TitleCard> search(@RequestParam @jakarta.validation.constraints.Size(min = 1, max = 100) String q,
+            @RequestParam(defaultValue = "40") @Min(1) @Max(100) int limit) {
+        return titles.searchByTitle(q, limit);
+    }
+
+    @GetMapping("/titles/{id}")
+    public TitleDetailQuery.TitleView title(@PathVariable long id) {
+        return details.find(id).orElseThrow(() -> new NotFoundException("없는 작품: " + id));
+    }
+
+    /** 드라마 시즌별 평점 (TMDB 시즌 점수 + IMDb 에피소드 평균). 두 소스의 시즌 번호가 다를 수 있다. */
+    @GetMapping("/titles/{id}/seasons")
+    public List<TitleDetailQuery.SeasonView> seasons(@PathVariable long id) {
+        if (!details.exists(id)) {
+            throw new NotFoundException("없는 작품: " + id);
+        }
+        return details.seasons(id);
+    }
+
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NOT_FOUND)
+    static class NotFoundException extends RuntimeException {
+        NotFoundException(String message) {
+            super(message);
+        }
     }
 
     public record ProviderView(int id, String name, String logoPath) {

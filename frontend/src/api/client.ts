@@ -30,13 +30,85 @@ export interface Genre {
   count: number
 }
 
-export type Sort = 'POPULAR' | 'QUALITY'
+export type Sort = 'POPULAR' | 'QUALITY' | 'LATEST'
 
 export interface Page<T> {
   items: T[]
   page: number
   size: number
   total: number
+}
+
+export interface HomeRow {
+  key: string
+  title: string
+  subtitle: string | null
+  kind: 'TOP10' | 'ROW'
+  items: TitleCard[]
+}
+
+export interface Rating {
+  score: number
+  votes: number
+}
+
+export interface AspectStat {
+  pos: number
+  neg: number
+  neu: number
+}
+
+export interface ReviewSummary {
+  reviewCount: number
+  positiveCount: number
+  negativeCount: number
+  mixedCount: number
+  positiveRatio: number | null
+  aspects: Record<string, AspectStat>
+  oneLiner: string | null
+  pros: string[]
+  cons: string[]
+  recommendFor: string | null
+  notFor: string | null
+  consensus: string | null
+  insufficientReviews: boolean | null
+  summaryModel: string | null
+}
+
+export interface TitleView {
+  id: number
+  type: TitleType
+  tmdbId: number
+  imdbId: string | null
+  titleKo: string | null
+  originalTitle: string | null
+  overview: string | null
+  releaseDate: string | null
+  runtimeMinutes: number | null
+  seasonCount: number | null
+  episodeCount: number | null
+  posterPath: string | null
+  backdropPath: string | null
+  originCountries: string[]
+  tmdb: Rating | null
+  imdb: Rating | null
+  quality: { combinedPct: number | null; genrePct: number | null; qualityScore: number | null }
+  genres: string[]
+  tags: { code: string; nameKo: string; category: string }[]
+  credits: { name: string; role: 'DIRECTOR' | 'CREATOR' | 'CAST'; character: string | null; profilePath: string | null }[]
+  providers: { providerId: number; name: string; logoPath: string | null; monetization: string }[]
+  reviews: ReviewSummary | null
+}
+
+export interface Season {
+  seasonNumber: number
+  name: string | null
+  airDate: string | null
+  episodeCount: number | null
+  tmdbScore: number | null
+  imdbScore: number | null
+  imdbVotes: number | null
+  imdbRatedEpisodes: number | null
 }
 
 export const TMDB_IMAGE = 'https://image.tmdb.org/t/p'
@@ -49,6 +121,10 @@ async function get<T>(path: string): Promise<T> {
 
 export const api = {
   providers: () => get<Provider[]>('/api/providers'),
+  home: () => get<HomeRow[]>('/api/home'),
+  search: (q: string, limit = 40) => get<TitleCard[]>(`/api/search?${new URLSearchParams({ q, limit: String(limit) })}`),
+  title: (id: number) => get<TitleView>(`/api/titles/${id}`),
+  seasons: (id: number) => get<Season[]>(`/api/titles/${id}/seasons`),
   genres: () => get<Genre[]>('/api/genres'),
   titles: (params: {
     type?: TitleType

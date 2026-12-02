@@ -1,0 +1,102 @@
+package dev.seomyeongin.ott.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import dev.seomyeongin.ott.TestcontainersConfiguration;
+import dev.seomyeongin.ott.api.TitleQueryRepository.TitleCard;
+import dev.seomyeongin.ott.normalize.TitleNormalizer;
+
+/** 검색 · 홈 줄 · 상세 · 시즌 조회를 실제 Postgres(pg_trgm)에서 확인한다. */
+@SpringBootTest(properties = "ott.admin.password=test")
+@Import(TestcontainersConfiguration.class)
+class CatalogQueriesIntegrationTest {
+
+    @Autowired
+    TitleQueryRepository titles;
+    @Autowired
+    HomeRows home;
+    @Autowired
+    TitleDetailQuery details;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    long squidGame;
+
+    @BeforeEach
+    void seed() {
+        jdbc.execute("truncate title, provider, person cascade");
+        squidGame = title("TV", 1, "오징어 게임", "오징어 게임", "2021-09-17", 100);
+        title("TV", 2, "오징어 게임: 더 챌린지", "Squid Game: The Challenge", "2023-11-22", 50);
+        title("MOVIE", 3, "기생충", "Parasite", "2019-05-30", 80);
+        jdbc.update("insert into provider (id, name, logo_path, display_priority, enabled) values (8, 'Netflix', '/n.jpg', 1, true)");
+        for (int i = 0; i < 6; i++) {
+            long id = title("MOVIE", 100 + i, "새 영화 " + i, "New " + i,
+                    java.time.LocalDate.now().minusDays(10 + i).toString(), 10 + i);
+            jdbc.update("insert into title_provider (title_id, provider_id, monetization) values (?, 8, 'FLATRATE')", id);
+        }
+        jdbc.update("insert into title_provider (title_id, provider_id, monetization) values (?, 8, 'FLATRATE')", squidGame);
+        jdbc.update("""
+                insert into title_season (title_id, season_number, name, tmdb_score, imdb_score, imdb_votes, imdb_rated_episodes)
+                values (?, 1, '시즌 1', 8.2, 8.07, 216148, 9), (?, 2, '시즌 2', 8.1, 7.54, 132335, 7),
+                       (?, 0, '스페셜', null, null, null, null)
+                """, squidGame, squidGame, squidGame);
+    }
+
+    @Test
+    void 띄어쓰기_원제_초성으로_찾고_정확히_같은_제목이_먼저() {
+        assertThat(names(titles.searchByTitle("오징어게임", 10))).containsExactly("오징어 게임", "오징어 게임: 더 챌린지");
+        assertThat(names(titles.searchByTitle("parasite", 10))).containsExactly("기생충");
+        assertThat(names(titles.searchByTitle("ㄱㅅㅊ", 10))).containsExactly("기생충");
+        assertThat(names(titles.searchByTitle("ㅇㅈㅇ", 10))).hasSize(2);
+        assertThat(titles.searchByTitle("!!!", 10)).isEmpty();
+    }
+
+    @Test
+    void 홈은_OTT_TOP10과_새로_나온_영화_줄을_만든다() {
+        List<HomeRows.Row> rows = home.rows();
+
+        HomeRows.Row top = rows.stream().filter(r -> r.key().equals("top10-8")).findFirst().orElseThrow();
+        assertThat(top.kind()).isEqualTo(HomeRows.Kind.TOP10);
+        assertThat(top.title()).isEqualTo("Netflix 인기 TOP 10");
+        assertThat(names(top.items()).getFirst()).isEqualTo("오징어 게임");   // 인기도 순
+
+        HomeRows.Row fresh = rows.stream().filter(r -> r.key().equals("new-movies")).findFirst().orElseThrow();
+        assertThat(names(fresh.items())).hasSize(6).doesNotContain("기생충");   // 공개일 기준 최근 90일
+        assertThat(rows).noneMatch(r -> r.key().equals("hidden-gems"));       // 5편 미만인 줄은 뺀다
+    }
+
+    @Test
+    void 상세와_시즌() {
+        TitleDetailQuery.TitleView view = details.find(squidGame).orElseThrow();
+        assertThat(view.titleKo()).isEqualTo("오징어 게임");
+        assertThat(view.providers()).extracting(TitleDetailQuery.ProviderOffer::name).containsExactly("Netflix");
+        assertThat(view.reviews()).isNull();
+
+        assertThat(details.seasons(squidGame)).extracting(TitleDetailQuery.SeasonView::seasonNumber)
+                .containsExactly(0, 1, 2);
+        assertThat(details.seasons(squidGame).get(1).imdbScore()).isEqualTo(8.07);
+        assertThat(details.find(999_999)).isEmpty();
+    }
+
+    private long title(String type, int tmdbId, String titleKo, String original, String released, double popularity) {
+        return jdbc.queryForObject("""
+                insert into title (type, tmdb_id, title_ko, original_title, release_date, tmdb_popularity, poster_path,
+                                   detail_fetched_at, norm_title, norm_original, choseong)
+                values (?, ?, ?, ?, ?::date, ?, '/p.jpg', now(), ?, ?, ?) returning id
+                """, Long.class, type, tmdbId, titleKo, original, released, popularity,
+                TitleNormalizer.normalize(titleKo), TitleNormalizer.normalize(original), TitleNormalizer.choseong(titleKo));
+    }
+
+    private static List<String> names(List<TitleCard> cards) {
+        return cards.stream().map(TitleCard::titleKo).toList();
+    }
+}

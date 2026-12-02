@@ -1,0 +1,50 @@
+import { Link } from 'react-router'
+import { TMDB_IMAGE, type Provider, type TitleCard } from '../api/client'
+
+/** 격자 · 검색 결과용 카드 */
+export function TitleCardView({ title, providerById }: { title: TitleCard; providerById: Map<number, Provider> }) {
+  const year = title.releaseDate?.slice(0, 4)
+  return (
+    <li className="card">
+      <Link to={`/title/${title.id}`} className="card-link">
+        <div className="poster">
+          {title.posterPath ? (
+            <img src={`${TMDB_IMAGE}/w342${title.posterPath}`} alt="" loading="lazy" />
+          ) : (
+            <span className="muted">포스터 없음</span>
+          )}
+          <span className="badge">{title.type === 'MOVIE' ? '영화' : '드라마'}</span>
+        </div>
+        <div className="body">
+          <h2 title={title.originalTitle ?? undefined}>{title.titleKo ?? title.originalTitle}</h2>
+          <p className="muted">{[year, ...title.genres.slice(0, 2)].filter(Boolean).join(' · ')}</p>
+          <Scores title={title} />
+          <p className="providers">
+            {title.providerIds.map((id) => {
+              const p = providerById.get(id)
+              return p?.logoPath ? <img key={id} src={`${TMDB_IMAGE}/w45${p.logoPath}`} alt={p.name} title={p.name} /> : null
+            })}
+          </p>
+        </div>
+      </Link>
+    </li>
+  )
+}
+
+export function Scores({ title }: { title: Pick<TitleCard, 'tmdbScore' | 'imdbScore' | 'qualityPct'> }) {
+  return (
+    <p className="scores">
+      {title.tmdbScore != null && <span>TMDB {title.tmdbScore.toFixed(1)}</span>}
+      {title.imdbScore != null && <span>IMDb {title.imdbScore.toFixed(1)}</span>}
+      {title.qualityPct != null && <QualityBadge pct={title.qualityPct} />}
+    </p>
+  )
+}
+
+export function QualityBadge({ pct }: { pct: number }) {
+  return (
+    <span className="quality" title="TMDB·IMDb 평점을 투표 수로 보정해 같은 영화/드라마 안에서 매긴 순위">
+      상위 {Math.max(1, Math.round((1 - pct) * 100))}%
+    </span>
+  )
+}
