@@ -71,6 +71,12 @@ public class TmdbClient {
                 "page", String.valueOf(page)), DiscoverPage.class);
     }
 
+    /** 제목 검색 (한국어·영어·원제 등 여러 언어 제목에 걸림) */
+    public DiscoverPage search(TitleType type, String query) {
+        return get("/search/" + type.tmdbPath(), Map.of("query", query, "language", props.language(),
+                "include_adult", "false"), DiscoverPage.class);
+    }
+
     /** 작품 상세 + 외부 ID · 키워드 · 출연진 · OTT · 리뷰를 한 번에 */
     public JsonNode detail(TitleType type, int tmdbId) {
         String credits = type == TitleType.MOVIE ? "credits" : "aggregate_credits";

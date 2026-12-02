@@ -45,6 +45,8 @@ export interface HomeRow {
   subtitle: string | null
   kind: 'TOP10' | 'ROW'
   items: TitleCard[]
+  /** TOP10 줄의 실제 순위 (items와 같은 순서) */
+  ranks: number[] | null
 }
 
 export interface Rating {

@@ -1,17 +1,19 @@
 package dev.seomyeongin.ott.api;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import dev.seomyeongin.ott.api.TitleQueryRepository.TitleCard;
-import dev.seomyeongin.ott.domain.Provider;
-import dev.seomyeongin.ott.domain.ProviderRepository;
 
 /**
- * 홈 화면의 가로 줄들. 줄은 여기서 정의하고(제목 · 조건 · 정렬), 화면은 받은 순서대로 그리기만 한다.
+ * 홈 화면의 가로 줄들. 맨 위는 넷플릭스 공식 한국 TOP 10, 그 아래는 주제별 줄. 줄은 여기서 정의하고(제목 · 조건 · 정렬), 화면은 받은 순서대로 그리기만 한다.
  * 줄에 들어갈 작품이 너무 적으면 그 줄은 뺀다.
  */
 @Service
@@ -20,7 +22,8 @@ public class HomeRows {
     /** TOP10: 순위 숫자를 크게 보여주는 줄, ROW: 일반 줄 */
     public enum Kind { TOP10, ROW }
 
-    public record Row(String key, String title, String subtitle, Kind kind, List<TitleCard> items) {
+    /** ranks: TOP10 줄에서 각 작품의 실제 순위 (연결 안 된 작품이 빠지면 1, 2, 4…처럼 건너뛸 수 있다) */
+    public record Row(String key, String title, String subtitle, Kind kind, List<TitleCard> items, List<Integer> ranks) {
     }
 
     private record Def(String key, String title, String subtitle, String where, String orderBy) {
@@ -62,29 +65,49 @@ public class HomeRows {
                     "(" + tag("time_travel") + " or " + tag("reincarnation") + ")", POPULAR),
             new Def("heartwarming", "마음이 따뜻해지는", null, tag("mood_heartwarming") + " and " + ENOUGH_VOTES, BEST));
 
-    private final TitleQueryRepository titles;
-    private final ProviderRepository providers;
+    private static final DateTimeFormatter PERIOD = DateTimeFormatter.ofPattern("M/d");
 
-    public HomeRows(TitleQueryRepository titles, ProviderRepository providers) {
+    private final TitleQueryRepository titles;
+    private final JdbcClient jdbc;
+
+    public HomeRows(TitleQueryRepository titles, JdbcClient jdbc) {
         this.titles = titles;
-        this.providers = providers;
+        this.jdbc = jdbc;
     }
 
     public List<Row> rows() {
-        List<Row> rows = new ArrayList<>();
-        for (Provider p : providers.findByEnabledTrueOrderByDisplayPriorityAsc()) {
-            List<TitleCard> items = titles.cards(BASE + " and exists (select 1 from title_provider tp "
-                    + "where tp.title_id = t.id and tp.provider_id = :provider)", POPULAR,
-                    Map.of("provider", p.getId()), 10, 0);
-            if (items.size() >= MIN_ITEMS) {
-                rows.add(new Row("top10-" + p.getId(), p.getName() + " 인기 TOP 10", "TMDB 인기도 기준", Kind.TOP10, items));
-            }
-        }
+        List<Row> rows = new ArrayList<>(netflixTop10());
         for (Def d : THEMES) {
             List<TitleCard> items = titles.cards(BASE + " and " + d.where(), d.orderBy(), Map.of(), ROW_SIZE, 0);
             if (items.size() >= MIN_ITEMS) {
-                rows.add(new Row(d.key(), d.title(), d.subtitle(), Kind.ROW, items));
+                rows.add(new Row(d.key(), d.title(), d.subtitle(), Kind.ROW, items, null));
             }
+        }
+        return rows;
+    }
+
+    /** 넷플릭스 공식 한국 주간 TOP 10 (시리즈 · 영화). 가장 최근 주 기준. */
+    private List<Row> netflixTop10() {
+        LocalDate week = jdbc.sql("select max(week) from netflix_top10").query(LocalDate.class).optional().orElse(null);
+        if (week == null) {
+            return List.of();
+        }
+        String period = PERIOD.format(week.minusDays(6)) + "~" + PERIOD.format(week);
+        List<Row> rows = new ArrayList<>();
+        for (String[] c : new String[][] { { "TV", "시리즈" }, { "FILMS", "영화" } }) {
+            Map<Long, Integer> rankById = new HashMap<>();
+            jdbc.sql("""
+                    select m.title_id, min(n.rank) from netflix_top10 n join netflix_title_map m using (category, show_title)
+                    where n.week = ? and n.category = ? and m.title_id is not null group by m.title_id
+                    """).params(week, c[0]).query((rs, i) -> rankById.put(rs.getLong(1), rs.getInt(2))).list();
+            if (rankById.size() < MIN_ITEMS) {
+                continue;
+            }
+            List<TitleCard> items = titles.cards("t.id in (:ids)", "t.id", Map.of("ids", rankById.keySet()), 10, 0)
+                    .stream().sorted(java.util.Comparator.comparing(t -> rankById.get(t.id()))).toList();
+            rows.add(new Row("netflix-top10-" + c[0].toLowerCase(), "넷플릭스 " + c[1] + " TOP 10",
+                    "넷플릭스 공식 한국 주간 순위 · " + period, Kind.TOP10, items,
+                    items.stream().map(t -> rankById.get(t.id())).toList()));
         }
         return rows;
     }

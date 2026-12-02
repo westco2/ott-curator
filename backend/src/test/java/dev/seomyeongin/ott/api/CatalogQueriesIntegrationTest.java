@@ -33,7 +33,7 @@ class CatalogQueriesIntegrationTest {
 
     @BeforeEach
     void seed() {
-        jdbc.execute("truncate title, provider, person cascade");
+        jdbc.execute("truncate title, provider, person, netflix_top10, netflix_title_map cascade");
         squidGame = title("TV", 1, "오징어 게임", "오징어 게임", "2021-09-17", 100);
         title("TV", 2, "오징어 게임: 더 챌린지", "Squid Game: The Challenge", "2023-11-22", 50);
         title("MOVIE", 3, "기생충", "Parasite", "2019-05-30", 80);
@@ -61,13 +61,28 @@ class CatalogQueriesIntegrationTest {
     }
 
     @Test
-    void 홈은_OTT_TOP10과_새로_나온_영화_줄을_만든다() {
+    void 홈은_넷플릭스_공식_TOP10과_새로_나온_영화_줄을_만든다() {
+        java.time.LocalDate week = java.time.LocalDate.of(2026, 11, 29);
+        List<Long> movies = jdbc.queryForList("select id from title where tmdb_id >= 100 order by tmdb_id", Long.class);
+        for (int i = 0; i < movies.size(); i++) {
+            String show = "New Movie " + i;
+            jdbc.update("insert into netflix_top10 (week, category, rank, show_title) values (?, 'FILMS', ?, ?)",
+                    week, movies.size() - i, show);     // 인기도와 반대 순서로 순위를 매긴다
+            jdbc.update("insert into netflix_title_map (category, show_title, tmdb_id, title_id) values ('FILMS', ?, ?, ?)",
+                    show, 100 + i, movies.get(i));
+        }
+        jdbc.update("insert into netflix_top10 (week, category, rank, show_title) values (?, 'FILMS', 7, 'Unknown')", week);
+        jdbc.update("insert into netflix_top10 (week, category, rank, show_title) values (?, 'FILMS', 1, 'Old')",
+                week.minusWeeks(1));
+
         List<HomeRows.Row> rows = home.rows();
 
-        HomeRows.Row top = rows.stream().filter(r -> r.key().equals("top10-8")).findFirst().orElseThrow();
+        HomeRows.Row top = rows.stream().filter(r -> r.key().equals("netflix-top10-films")).findFirst().orElseThrow();
         assertThat(top.kind()).isEqualTo(HomeRows.Kind.TOP10);
-        assertThat(top.title()).isEqualTo("Netflix 인기 TOP 10");
-        assertThat(names(top.items()).getFirst()).isEqualTo("오징어 게임");   // 인기도 순
+        assertThat(top.subtitle()).endsWith("11/23~11/29");
+        assertThat(top.ranks()).containsExactly(1, 2, 3, 4, 5, 6);            // 공식 순위 순서 (인기도 무시)
+        assertThat(names(top.items()).getFirst()).isEqualTo("새 영화 5");
+        assertThat(rows).noneMatch(r -> r.key().equals("netflix-top10-tv"));  // 5편 미만
 
         HomeRows.Row fresh = rows.stream().filter(r -> r.key().equals("new-movies")).findFirst().orElseThrow();
         assertThat(names(fresh.items())).hasSize(6).doesNotContain("기생충");   // 공개일 기준 최근 90일

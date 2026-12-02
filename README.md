@@ -37,7 +37,7 @@ npm install && npm run dev                  # http://localhost:5175
 |---|---|
 | `tmdbCollectJob` | KR OTT 목록 동기화 → OTT별 작품 목록 → 작품 상세(외부 ID·키워드·출연진·OTT·리뷰) |
 | `imdbRatingsJob` | IMDb 평점·에피소드 데이터셋 다운로드 → 우리 작품 평점 반영 → 드라마 에피소드 평점을 시즌별로 집계 (비상업 모드에서만, 약 2분) |
-| `reviewAnalyzeJob` | 리뷰 전처리(언어·짧은 글·중복·작품당 100개) → 로컬 Gemma 분류(5개씩 묶음, 리뷰당 약 3초) → 확신도 0.7 미만은 로컬 Qwen 재판정 → 작품별 집계 |
+| `reviewAnalyzeJob` | 리뷰 전처리(언어·짧은 글·중복·작품당 100개) → 로컬 Gemma 분류(5개씩 묶음, 리뷰당 약 3초) → 확신도 0.85 미만은 로컬 Qwen 재판정 → 작품별 집계 |
 | `titleSummaryJob` | 작품별 AI 한줄평 (Claude Sonnet, 키가 없으면 Gemma 31B). 리뷰가 20% 이상 늘어난 작품만 다시 생성 |
 | `normalizeJob` | 태그 사전 동기화 → 제목 정규화·초성 → 공통 장르 → 키워드→태그 → 품질점수 (몇 번 돌려도 결과 같음, 수 초) |
 
@@ -67,7 +67,7 @@ API: `GET /api/genres`, `GET /api/titles?type&provider&genre&sort=POPULAR|QUALIT
 
 ## 리뷰 분석 (Step 3)
 
-- **LLM 구성**: 로컬 Ollama `gemma4:26b`가 모든 리뷰를 분류하고, 확신도가 0.7 미만인 리뷰만 다른 계열 모델인
+- **LLM 구성**: 로컬 Ollama `gemma4:26b`가 모든 리뷰를 분류하고, 확신도가 0.85 미만인 리뷰만 다른 계열 모델인
   `qwen3.8:27b`가 묶어서 다시 판정한다 (Step 0 결과: MIXED 여부가 아니라 확신도만 본다. 같은 모델에게 다시 물으면 같은 실수를 반복하기 쉽다).
   두 모델의 판정이 다르면 Qwen 결과를 쓰고 Gemma 판정은 `local_sentiment`에 남긴다. 실측(2026-12-02): Qwen think 끔 리뷰당 약 15초(하나씩),
   think 켬은 리뷰 하나에 15분을 넘겨 쓰지 않는다.

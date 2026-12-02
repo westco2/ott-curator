@@ -24,11 +24,11 @@ export function Row({ row }: { row: HomeRow }) {
             <li key={t.id}>
               <Link to={`/title/${t.id}`} className="row-card" title={t.titleKo ?? t.originalTitle ?? undefined}>
                 <span className="row-poster">
-                  {top10 && <span className="rank" aria-hidden>{i + 1}</span>}
+                  {top10 && <span className="rank" aria-hidden>{row.ranks?.[i] ?? i + 1}</span>}
                   {t.posterPath && <img src={`${TMDB_IMAGE}/w342${t.posterPath}`} alt="" loading="lazy" />}
                 </span>
                 <span className="row-title">
-                  {top10 && <span className="sr-only">{i + 1}위 </span>}
+                  {top10 && <span className="sr-only">{row.ranks?.[i] ?? i + 1}위 </span>}
                   {t.titleKo ?? t.originalTitle}
                 </span>
                 <span className="row-meta muted">

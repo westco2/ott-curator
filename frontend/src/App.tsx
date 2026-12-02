@@ -1,5 +1,6 @@
 import { NavLink, Outlet, Route, Routes, Link, useLocation } from 'react-router'
 import { useEffect } from 'react'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { SearchBar } from './components/SearchBar'
 import { BrowsePage } from './pages/BrowsePage'
 import { HomePage } from './pages/HomePage'
@@ -22,7 +23,10 @@ export default function App() {
 
 function Layout() {
   const { pathname } = useLocation()
-  useEffect(() => window.scrollTo(0, 0), [pathname])
+  useEffect(() => {
+    // 최신 브라우저는 scrollTo가 Promise를 돌려주므로 화살표 함수로 바로 반환하면 안 된다
+    window.scrollTo(0, 0)
+  }, [pathname])
   return (
     <>
       <header className="topbar">
@@ -36,7 +40,9 @@ function Layout() {
         </div>
       </header>
       <main className="app">
-        <Outlet />
+        <ErrorBoundary key={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <footer className="footer muted">
         This product uses the TMDB API but is not endorsed or certified by TMDB. · Watch provider data by JustWatch.

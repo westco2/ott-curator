@@ -54,6 +54,8 @@ ott:
     ratings-url: https://datasets.imdbws.com/title.ratings.tsv.gz
     episodes-url: https://datasets.imdbws.com/title.episode.tsv.gz   # 에피소드 → 시리즈·시즌 (시즌 평점용)
     data-dir: ${OTT_DATA_DIR:data}
+  netflix:
+    top10-url: https://www.netflix.com/tudum/top10/data/all-weeks-countries.tsv   # 넷플릭스 공식 국가별 주간 TOP 10
   llm:
     ollama-url: ${OLLAMA_URL:http://localhost:11434}
     ollama-timeout: 5m
@@ -63,7 +65,7 @@ ott:
     # 실측: qwen3.8:27b think 끔 리뷰당 약 15초(하나씩), think 켬은 너무 느려 쓰지 않음 → 묶어서 보낸다
     escalation: ollama
     escalation-model: qwen3.8:27b
-    escalation-threshold: 0.7          # Step 0 결과: mixed 여부가 아니라 확신도만 본다
+    escalation-threshold: 0.85         # 맛보기에서 gemma가 거의 0.9+ 확신 → 0.7은 1%만 걸려 상향
     summary-provider: auto             # auto | claude | ollama
     summary-claude-model: claude-sonnet-5-5
     summary-ollama-model: gemma4:31b
@@ -81,6 +83,7 @@ ott:
     normalize-cron: "0 0 6 * * *"   # 수집이 끝난 뒤 정규화
     review-cron: "0 30 6 * * *"     # 새 리뷰 분석 → 집계
     summary-cron: "0 0 8 * * *"     # 한줄평 (한 번에 summary-max-per-run개까지)
+    netflix-cron: "0 0 7 * * WED"   # 넷플릭스 공식 주간 TOP 10 (화요일 공개)
 
 management:
   endpoints:

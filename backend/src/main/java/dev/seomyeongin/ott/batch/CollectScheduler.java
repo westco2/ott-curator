@@ -47,6 +47,12 @@ public class CollectScheduler {
         run(TitleSummaryJobConfig.JOB_NAME);
     }
 
+    /** 넷플릭스는 매주 화요일(미국 시간)에 지난주 TOP 10을 올린다 */
+    @Scheduled(cron = "${ott.schedule.netflix-cron:0 0 7 * * WED}")
+    void netflixTop10() {
+        run(NetflixTop10JobConfig.JOB_NAME);
+    }
+
     private void run(String jobName) {
         try {
             jobs.start(jobName);
