@@ -37,12 +37,15 @@ npm install && npm run dev                  # http://localhost:5175
 |---|---|
 | `tmdbCollectJob` | KR OTT 목록 동기화 → OTT별 작품 목록 → 작품 상세(외부 ID·키워드·출연진·OTT·리뷰) |
 | `imdbRatingsJob` | IMDb 평점·에피소드 데이터셋 다운로드 → 우리 작품 평점 반영 → 드라마 에피소드 평점을 시즌별로 집계 (비상업 모드에서만, 약 2분) |
+| `reviewAnalyzeJob` | 리뷰 전처리(언어·짧은 글·중복·작품당 100개) → 로컬 Gemma 분류(5개씩 묶음, 리뷰당 약 3초) → 확신도 0.7 미만은 로컬 Qwen 재판정 → 작품별 집계 |
+| `titleSummaryJob` | 작품별 AI 한줄평 (Claude Sonnet, 키가 없으면 Gemma 31B). 리뷰가 20% 이상 늘어난 작품만 다시 생성 |
 | `normalizeJob` | 태그 사전 동기화 → 제목 정규화·초성 → 공통 장르 → 키워드→태그 → 품질점수 (몇 번 돌려도 결과 같음, 수 초) |
 
 ```bash
 curl -u admin:비밀번호 -X POST localhost:8097/api/admin/jobs/tmdbCollectJob   # 실행 (비동기)
 curl -u admin:비밀번호 localhost:8097/api/admin/jobs                           # 최근 실행 상태
 curl -u admin:비밀번호 -X POST localhost:8097/api/admin/jobs/executions/{id}/restart  # 실패한 실행 이어서
+curl -u admin:비밀번호 -X POST 'localhost:8097/api/admin/jobs/reviewAnalyzeJob?limit=100'  # 리뷰 100개만 맛보기
 ```
 
 TMDB 잡 → IMDb 잡 → 정규화 잡 순서로 실행한다. 매일 자동 실행은 `OTT_SCHEDULE_ENABLED=true`로 켠다 (기본 꺼짐).
@@ -61,6 +64,20 @@ TMDB 잡 → IMDb 잡 → 정규화 잡 순서로 실행한다. 매일 자동 �
   나란히 저장한다. 두 소스의 시즌 번호가 다를 수 있다(예: 종이의 집은 IMDb 5시즌, TMDB 3시즌)는 점에 주의.
 
 API: `GET /api/genres`, `GET /api/titles?type&provider&genre&sort=POPULAR|QUALITY&page&size`
+
+## 리뷰 분석 (Step 3)
+
+- **LLM 구성**: 로컬 Ollama `gemma4:26b`가 모든 리뷰를 분류하고, 확신도가 0.7 미만인 리뷰만 다른 계열 모델인
+  `qwen3.8:27b`가 묶어서 다시 판정한다 (Step 0 결과: MIXED 여부가 아니라 확신도만 본다. 같은 모델에게 다시 물으면 같은 실수를 반복하기 쉽다).
+  두 모델의 판정이 다르면 Qwen 결과를 쓰고 Gemma 판정은 `local_sentiment`에 남긴다. 실측(2026-12-02): Qwen think 끔 리뷰당 약 15초(하나씩),
+  think 켬은 리뷰 하나에 15분을 넘겨 쓰지 않는다.
+  `ott.llm.escalation=claude`(+ `escalation-model: claude-haiku-5-5`, `ANTHROPIC_API_KEY`)로 바꾸면 Claude가 재판정하고,
+  키가 없으면 그 리뷰는 `PENDING`으로 남았다가 키를 넣은 뒤 잡을 다시 돌리면 처리된다. `none`이면 재판정하지 않는다.
+- **결과**(`review_analysis`): 긍정·부정·혼합, 점수, 확신도, 모호한 이유, 측면(연기·이야기·연출·영상미·음악·결말), 한국어 핵심 의견,
+  스포일러 여부, 모델, 프롬프트 버전. 프롬프트를 바꾸면 `ReviewPrompts.REVIEW_PROMPT_VERSION`을 올린다 → 전부 다시 분석.
+- **집계**(`title_review_summary`): 긍정 비율, Wilson 하한, 측면별 호불호, 언어 분포. 리뷰 3개 이상이면 품질점수에 20% 반영.
+- **한줄평**: 한줄평·장점 3·단점 2·추천/비추천 대상·여론 요약. 리뷰 원문 대신 분석 결과(핵심 의견)만 넣어 원문 인용을 막는다.
+  리뷰가 10개 미만이면 "리뷰 부족"으로 표시하고 줄거리·장르·태그 위주로 만든다. 한 번에 200편까지(비용 제한).
 
 ## 테스트
 

@@ -63,8 +63,10 @@ public class AdminJobController {
     }
 
     @PostMapping("/{jobName}")
-    public ResponseEntity<ExecutionView> start(@PathVariable String jobName) throws Exception {
-        return ResponseEntity.accepted().body(ExecutionView.of(jobs.start(jobName)));
+    public ResponseEntity<ExecutionView> start(@PathVariable String jobName,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) @jakarta.validation.constraints.Positive Long limit)
+            throws Exception {
+        return ResponseEntity.accepted().body(ExecutionView.of(jobs.start(jobName, limit)));
     }
 
     @PostMapping("/executions/{id}/restart")

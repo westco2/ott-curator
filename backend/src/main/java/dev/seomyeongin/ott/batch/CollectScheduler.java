@@ -36,6 +36,17 @@ public class CollectScheduler {
         run(NormalizeJobConfig.JOB_NAME);
     }
 
+    /** 새로 들어온 리뷰만 분석 (처음 한 번은 수 시간 걸리므로 관리 API로 직접 돌리는 편이 낫다) */
+    @Scheduled(cron = "${ott.schedule.review-cron}")
+    void reviews() {
+        run(ReviewAnalyzeJobConfig.JOB_NAME);
+    }
+
+    @Scheduled(cron = "${ott.schedule.summary-cron}")
+    void summaries() {
+        run(TitleSummaryJobConfig.JOB_NAME);
+    }
+
     private void run(String jobName) {
         try {
             jobs.start(jobName);

@@ -1,0 +1,122 @@
+package dev.seomyeongin.ott.batch;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.batch.infrastructure.item.Chunk;
+import org.springframework.batch.infrastructure.item.ItemWriter;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import dev.seomyeongin.ott.review.LlmException;
+import dev.seomyeongin.ott.review.ReviewAnalyzer;
+import dev.seomyeongin.ott.review.ReviewAnalyzer.ReviewInput;
+import dev.seomyeongin.ott.review.ReviewPrompts;
+import dev.seomyeongin.ott.review.ReviewVerdict;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 청크(= 한 프롬프트에 묶을 리뷰 수)를 로컬 모델로 분류하고, 확신도가 낮은 리뷰는 Claude로 다시 판정해 저장한다.
+ * Claude를 못 쓰면 로컬 결과를 저장하고 PENDING으로 표시해 둔다 (나중에 재판정 단계가 처리).
+ */
+public class ReviewAnalysisWriter implements ItemWriter<ReviewAnalysisWriter.Item> {
+
+    public record Item(long reviewId, String contentHash, ReviewInput input) {
+    }
+
+    private final ReviewAnalyzer analyzer;
+    private final JdbcTemplate jdbc;
+    private final JsonMapper json = JsonMapper.builder().build();
+
+    public ReviewAnalysisWriter(ReviewAnalyzer analyzer, JdbcTemplate jdbc) {
+        this.analyzer = analyzer;
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public void write(Chunk<? extends Item> chunk) {
+        List<? extends Item> items = chunk.getItems();
+        List<ReviewVerdict> verdicts = analyzer.classify(items.stream().map(Item::input).toList());
+        List<Row> rows = new ArrayList<>(items.size());
+        List<Item> unsureItems = new ArrayList<>();
+        List<ReviewVerdict> unsureVerdicts = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            if (analyzer.needsEscalation(verdicts.get(i))) {
+                unsureItems.add(items.get(i));
+                unsureVerdicts.add(verdicts.get(i));
+            } else {
+                rows.add(new Row(items.get(i), verdicts.get(i), analyzer.localModel(), "NONE", null));
+            }
+        }
+        if (!unsureItems.isEmpty()) {
+            rows.addAll(analyzer.canEscalate() ? rejudged(unsureItems, unsureVerdicts)
+                    : pending(unsureItems, unsureVerdicts));
+        }
+        save(rows);
+    }
+
+    /** 재판정 (묶어서 한 번에). 실패하면 로컬 결과를 PENDING으로 남겨 다음 실행에서 다시 시도한다. */
+    List<Row> rejudged(List<Item> items, List<ReviewVerdict> locals) {
+        List<ReviewVerdict> remote;
+        try {
+            remote = analyzer.rejudge(items.stream().map(Item::input).toList());
+        } catch (LlmException e) {
+            return pending(items, locals);
+        }
+        List<Row> rows = new ArrayList<>(items.size());
+        for (int i = 0; i < items.size(); i++) {
+            rows.add(new Row(items.get(i), remote.get(i), analyzer.escalationModel(), "DONE",
+                    locals.get(i).sentiment().name()));
+        }
+        return rows;
+    }
+
+    private List<Row> pending(List<Item> items, List<ReviewVerdict> locals) {
+        List<Row> rows = new ArrayList<>(items.size());
+        for (int i = 0; i < items.size(); i++) {
+            rows.add(new Row(items.get(i), locals.get(i), analyzer.localModel(), "PENDING", null));
+        }
+        return rows;
+    }
+
+    record Row(Item item, ReviewVerdict verdict, String model, String escalation, String localSentiment) {
+    }
+
+    void save(List<Row> rows) {
+        jdbc.batchUpdate("""
+                insert into review_analysis (review_id, content_hash, sentiment, score, confidence, ambiguity_reason,
+                    aspects, highlights, spoiler, model, prompt_version, escalation, local_sentiment, analyzed_at)
+                values (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, now())
+                on conflict (review_id) do update set
+                    content_hash = excluded.content_hash, sentiment = excluded.sentiment, score = excluded.score,
+                    confidence = excluded.confidence, ambiguity_reason = excluded.ambiguity_reason,
+                    aspects = excluded.aspects, highlights = excluded.highlights, spoiler = excluded.spoiler,
+                    model = excluded.model, prompt_version = excluded.prompt_version,
+                    escalation = excluded.escalation, local_sentiment = excluded.local_sentiment, analyzed_at = now()
+                """, rows, rows.size(), (ps, r) -> {
+                    ReviewVerdict v = r.verdict();
+                    ps.setLong(1, r.item().reviewId());
+                    ps.setString(2, r.item().contentHash());
+                    ps.setString(3, v.sentiment().name());
+                    ps.setDouble(4, v.score());
+                    ps.setDouble(5, v.confidence());
+                    ps.setString(6, v.ambiguityReason() == ReviewVerdict.AmbiguityReason.NONE ? null
+                            : v.ambiguityReason().name());
+                    ps.setString(7, aspectsJson(v));
+                    ps.setArray(8, ps.getConnection().createArrayOf("text", v.highlights().toArray()));
+                    ps.setBoolean(9, v.spoiler());
+                    ps.setString(10, r.model());
+                    ps.setInt(11, ReviewPrompts.REVIEW_PROMPT_VERSION);
+                    ps.setString(12, r.escalation());
+                    ps.setString(13, r.localSentiment());
+                });
+    }
+
+    /** {"ACTING": 1, "ENDING": -1} — 같은 측면이 두 번 나오면 마지막 값 */
+    private String aspectsJson(ReviewVerdict v) {
+        Map<String, Integer> m = new LinkedHashMap<>();
+        v.aspects().forEach(a -> m.put(a.aspect().name(), a.polarity()));
+        return json.writeValueAsString(m);
+    }
+}

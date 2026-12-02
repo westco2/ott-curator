@@ -33,6 +33,11 @@ public class JobRunService {
 
     /** 새 실행을 시작한다 (비동기). 같은 잡이 이미 돌고 있으면 예외. */
     public JobExecution start(String jobName) throws Exception {
+        return start(jobName, null);
+    }
+
+    /** limit: 처리할 최대 건수 (리뷰 분석 · 한줄평처럼 오래 걸리거나 비용이 드는 잡을 맛보기로 돌릴 때) */
+    public JobExecution start(String jobName, Long limit) throws Exception {
         Job job = jobs.get(jobName);
         if (job == null) {
             throw new IllegalArgumentException("없는 잡: " + jobName + " (가능: " + jobs.keySet() + ")");
@@ -40,9 +45,12 @@ public class JobRunService {
         if (!jobRepository.findRunningJobExecutions(jobName).isEmpty()) {
             throw new IllegalStateException(jobName + "이(가) 이미 실행 중입니다.");
         }
-        JobParameters params = new JobParametersBuilder()
-                .addLong("requestedAt", System.currentTimeMillis())   // 매번 새 JobInstance
-                .toJobParameters();
+        JobParametersBuilder builder = new JobParametersBuilder()
+                .addLong("requestedAt", System.currentTimeMillis());  // 매번 새 JobInstance
+        if (limit != null) {
+            builder.addLong("limit", limit);
+        }
+        JobParameters params = builder.toJobParameters();
         return jobOperator.start(job, params);
     }
 
