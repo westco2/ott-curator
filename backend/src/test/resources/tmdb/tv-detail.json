@@ -1,0 +1,28 @@
+{
+  "id": 93405,
+  "name": "오징어 게임",
+  "original_name": "오징어 게임",
+  "original_language": "ko",
+  "overview": "456억 원의 상금이 걸린 의문의 서바이벌에 참가한 사람들.",
+  "first_air_date": "2021-09-17",
+  "episode_run_time": [0, 55],
+  "number_of_seasons": 3,
+  "number_of_episodes": 22,
+  "poster_path": "/sq.jpg",
+  "origin_country": ["KR"],
+  "popularity": 120.1,
+  "vote_average": 7.8,
+  "vote_count": 15000,
+  "genres": [{"id": 10759, "name": "Action & Adventure"}, {"id": 9648, "name": "미스터리"}],
+  "external_ids": {"imdb_id": "tt10919420"},
+  "keywords": {"results": [{"id": 10, "name": "survival"}]},
+  "created_by": [{"id": 1, "name": "황동혁", "profile_path": null}],
+  "aggregate_credits": {
+    "cast": [
+      {"id": 20, "name": "이정재", "roles": [{"character": "성기훈", "episode_count": 22}]},
+      {"id": 21, "name": "박해수", "roles": [{"character": "조상우"}]}
+    ]
+  },
+  "watch/providers": {"results": {"KR": {"flatrate": [{"provider_id": 8}], "ads": [{"provider_id": 1796}]}}},
+  "reviews": {"results": []}
+}

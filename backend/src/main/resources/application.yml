@@ -1,0 +1,65 @@
+server:
+  port: ${SERVER_PORT:8097}   # 8091(pantry-chef) · 8095(my-home-control)와 겹치지 않게
+
+spring:
+  application:
+    name: ott-curator-api
+  threads:
+    virtual:
+      enabled: true   # Java 21 가상 스레드: TMDB · Ollama 같은 I/O 대기가 많은 작업에 유리
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5435/ott}
+    username: ${DB_USER:ott}
+    password: ${DB_PASSWORD:ott}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # 스키마는 Flyway만 바꾼다
+  flyway:
+    enabled: true
+  batch:
+    job:
+      enabled: false   # 서버가 뜰 때 잡을 자동 실행하지 않는다 (관리 API · 스케줄로만 실행)
+    jdbc:
+      initialize-schema: always   # Spring Batch 메타 테이블 (BATCH_*)
+
+ott:
+  # 광고를 붙여 배포할 때 true → 비상업 라이선스 소스(IMDb 데이터셋 등)가 꺼진다
+  commercial-mode: ${COMMERCIAL_MODE:false}
+  admin:
+    username: ${OTT_ADMIN_USER:admin}
+    password: ${OTT_ADMIN_PASSWORD:}   # 비어 있으면 서버가 뜰 때 임시 비밀번호를 만들어 로그에 한 번 출력
+  tmdb:
+    api-key: ${TMDB_API_KEY:}           # v3 API 키 또는 v4 읽기 토큰
+    base-url: https://api.themoviedb.org/3
+    region: KR
+    language: ko-KR
+    requests-per-second: 20             # TMDB 한도(약 40~50/s)보다 넉넉히 낮게
+    max-retries: 3
+    # 수집할 OTT (TMDB provider 이름과 공백 · 대소문자 무시하고 비교)
+    provider-names:
+      - Netflix
+      - TVING
+      - wavve
+      - Coupang Play
+      - Disney Plus
+      - Watcha
+      - Apple TV Plus
+      - Amazon Prime Video
+    monetization-types: flatrate        # 구독형만 (rent · buy 제외)
+    max-pages-per-query: 500            # TMDB discover 최대 500페이지(1만 건)
+    detail-refresh-days: 7              # 상세 정보를 다시 가져오는 주기
+  imdb:
+    enabled: true
+    ratings-url: https://datasets.imdbws.com/title.ratings.tsv.gz
+    data-dir: ${OTT_DATA_DIR:data}
+  schedule:
+    enabled: ${OTT_SCHEDULE_ENABLED:false}   # 매일 자동 수집 (기본 꺼짐)
+    tmdb-cron: "0 0 4 * * *"
+    imdb-cron: "0 30 5 * * *"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
