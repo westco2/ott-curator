@@ -4,6 +4,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { SearchBar } from './components/SearchBar'
 import { BrowsePage } from './pages/BrowsePage'
 import { HomePage } from './pages/HomePage'
+import { RecommendPage } from './pages/RecommendPage'
 import { SearchPage } from './pages/SearchPage'
 import { TitlePage } from './pages/TitlePage'
 
@@ -14,6 +15,7 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="browse" element={<BrowsePage />} />
         <Route path="search" element={<SearchPage />} />
+        <Route path="recommend" element={<RecommendPage />} />
         <Route path="title/:id" element={<TitlePage />} />
         <Route path="*" element={<p className="notice">없는 페이지입니다.</p>} />
       </Route>
@@ -35,6 +37,7 @@ function Layout() {
           <nav className="nav">
             <NavLink to="/" end>홈</NavLink>
             <NavLink to="/browse">둘러보기</NavLink>
+            <NavLink to="/recommend">추천받기</NavLink>
           </nav>
           <SearchBar />
         </div>

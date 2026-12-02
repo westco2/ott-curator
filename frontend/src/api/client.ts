@@ -101,6 +101,7 @@ export interface TitleView {
   providers: { providerId: number; name: string; logoPath: string | null; monetization: string }[]
   reviews: ReviewSummary | null
   awards: Award[]
+  reaction: Reaction | null
 }
 
 export interface Award {
@@ -125,6 +126,36 @@ export interface Season {
 
 export const TMDB_IMAGE = 'https://image.tmdb.org/t/p'
 
+export type Reaction = 'LIKE' | 'DISLIKE'
+export type ReactedCard = { title: TitleCard; reaction: Reaction }
+export type ChatMessage = { role: 'user' | 'assistant'; content: string }
+export type RecommendCriteria = {
+  type: 'MOVIE' | 'TV' | 'ANY'
+  genres: string[]
+  tags: string[]
+  countries: string[]
+  providers: number[]
+  yearFrom: number
+  yearTo: number
+  similarTo: string[]
+  keywords: string[]
+  summary: string
+}
+export type RecommendAnswer = { reply: string; criteria: RecommendCriteria; items: { title: TitleCard; reason: string }[] }
+
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!res.ok) {
+    const message = await res.json().then((j) => j?.message).catch(() => null)
+    throw new Error(message ?? `${res.status} ${path}`)
+  }
+  return (res.status === 204 ? undefined : res.json()) as Promise<T>
+}
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path)
   if (!res.ok) throw new Error(`${res.status} ${path}`)
@@ -138,6 +169,11 @@ export const api = {
   title: (id: number) => get<TitleView>(`/api/titles/${id}`),
   seasons: (id: number) => get<Season[]>(`/api/titles/${id}/seasons`),
   genres: () => get<Genre[]>('/api/genres'),
+  reactions: () => get<ReactedCard[]>('/api/reactions'),
+  react: (id: number, reaction: Reaction | null) =>
+    reaction ? send<void>('PUT', `/api/titles/${id}/reaction`, { reaction }) : send<void>('DELETE', `/api/titles/${id}/reaction`),
+  recommend: (messages: ChatMessage[], shownIds: number[]) =>
+    send<RecommendAnswer>('POST', '/api/recommend/chat', { messages, shownIds }),
   titles: (params: {
     type?: TitleType
     provider?: number

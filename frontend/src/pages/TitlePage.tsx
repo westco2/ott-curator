@@ -3,6 +3,7 @@ import { useParams } from 'react-router'
 import { api, TMDB_IMAGE, type Award, type ReviewSummary } from '../api/client'
 import { QualityBadge } from '../components/TitleCardView'
 import { SeasonChart } from '../components/SeasonChart'
+import { ReactionButtons } from '../components/ReactionButtons'
 
 const ASPECT_KO: Record<string, string> = {
   ACTING: '연기', STORY: '이야기', DIRECTION: '연출', VISUALS: '영상미', MUSIC: '음악', ENDING: '결말',
@@ -48,6 +49,7 @@ export function TitlePage() {
               {t.quality.combinedPct != null && <QualityBadge pct={t.quality.combinedPct} />}
             </p>
             {t.reviews?.oneLiner && <p className="one-liner">“{t.reviews.oneLiner}”</p>}
+            <ReactionButtons id={t.id} reaction={t.reaction} />
           </div>
         </div>
       </header>

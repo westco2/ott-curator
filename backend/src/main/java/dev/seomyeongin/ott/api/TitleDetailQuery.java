@@ -26,7 +26,8 @@ public class TitleDetailQuery {
             String overview, LocalDate releaseDate, Integer runtimeMinutes, Integer seasonCount, Integer episodeCount,
             String posterPath, String backdropPath, List<String> originCountries,
             Rating tmdb, Rating imdb, Quality quality, List<String> genres, List<TagView> tags,
-            List<CreditView> credits, List<ProviderOffer> providers, ReviewSummary reviews, List<AwardView> awards) {
+            List<CreditView> credits, List<ProviderOffer> providers, ReviewSummary reviews, List<AwardView> awards,
+            String reaction) {
     }
 
     /** ceremony가 null이면 그 밖의 시상식 */
@@ -66,7 +67,8 @@ public class TitleDetailQuery {
                 select t.*, tm.score::float8 as tmdb_score, tm.vote_count as tmdb_votes,
                        im.score::float8 as imdb_score, im.vote_count as imdb_votes,
                        q.combined_pct::float8 as combined_pct, q.genre_pct::float8 as genre_pct,
-                       q.quality_score::float8 as quality_score
+                       q.quality_score::float8 as quality_score,
+                       (select reaction from user_reaction ur where ur.title_id = t.id) as reaction
                 from title t
                 left join rating_raw tm on tm.title_id = t.id and tm.source = 'TMDB'
                 left join rating_raw im on im.title_id = t.id and im.source = 'IMDB'
@@ -87,7 +89,8 @@ public class TitleDetailQuery {
                         new Quality((Double) rs.getObject("combined_pct", Double.class),
                                 (Double) rs.getObject("genre_pct", Double.class),
                                 (Double) rs.getObject("quality_score", Double.class)),
-                        genres(id), tags(id), credits(id), providers(id), reviews(id).orElse(null), awards(id)))
+                        genres(id), tags(id), credits(id), providers(id), reviews(id).orElse(null), awards(id),
+                        rs.getString("reaction")))
                 .optional();
     }
 

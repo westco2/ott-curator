@@ -105,7 +105,7 @@ public class TitleQueryRepository {
     }
 
     /** 공통 카드 조회: where · order by는 이 클래스 안에서만 만든다 (사용자 입력은 파라미터로만) */
-    List<TitleCard> cards(String where, String orderBy, Map<String, Object> params, int limit, int offset) {
+    public List<TitleCard> cards(String where, String orderBy, Map<String, Object> params, int limit, int offset) {
         return jdbc.sql("""
                 select t.id, t.type, t.tmdb_id, t.title_ko, t.original_title, t.release_date, t.poster_path,
                        tm.score::float8 as tmdb_score, tm.vote_count as tmdb_votes,

@@ -17,8 +17,10 @@ import dev.seomyeongin.ott.review.ReviewVerdict;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 청크(= 한 프롬프트에 묶을 리뷰 수)를 로컬 모델로 분류하고, 확신도가 낮은 리뷰는 Claude로 다시 판정해 저장한다.
- * Claude를 못 쓰면 로컬 결과를 저장하고 PENDING으로 표시해 둔다 (나중에 재판정 단계가 처리).
+ * 청크(= 한 프롬프트에 묶을 리뷰 수)를 로컬 모델로 분류해 저장한다. 확신도가 낮은 리뷰는 로컬 결과와 함께 PENDING으로
+ * 표시만 해 두고, 분류가 모두 끝난 뒤 재판정 단계(reviewEscalateStep)가 한꺼번에 처리한다.
+ * 분류 중에 재판정 모델을 번갈아 부르면 로컬 모델 두 개가 메모리에 번갈아 올라가 느려지기 때문이다.
+ * {@link #rejudged}는 재판정 단계가 쓴다.
  */
 public class ReviewAnalysisWriter implements ItemWriter<ReviewAnalysisWriter.Item> {
 
@@ -49,10 +51,7 @@ public class ReviewAnalysisWriter implements ItemWriter<ReviewAnalysisWriter.Ite
                 rows.add(new Row(items.get(i), verdicts.get(i), analyzer.localModel(), "NONE", null));
             }
         }
-        if (!unsureItems.isEmpty()) {
-            rows.addAll(analyzer.canEscalate() ? rejudged(unsureItems, unsureVerdicts)
-                    : pending(unsureItems, unsureVerdicts));
-        }
+        rows.addAll(pending(unsureItems, unsureVerdicts));
         save(rows);
     }
 

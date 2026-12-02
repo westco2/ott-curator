@@ -137,7 +137,7 @@ public class ReviewAnalyzeJobConfig {
         return new ListItemReader<>(items);
     }
 
-    // ---- 3. 재판정 (전에 재판정 모델을 못 써서 미뤄둔 리뷰)
+    // ---- 3. 재판정: 분류 단계가 PENDING으로 남긴 리뷰를 재판정 모델이 한꺼번에 처리 (모델을 한 번만 올린다)
 
     @Bean
     Step reviewEscalateStep(ListItemReader<ReviewAnalysisWriter.Item> pendingEscalationReader) {

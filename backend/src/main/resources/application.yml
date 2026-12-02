@@ -65,10 +65,11 @@ ott:
     # 실측: qwen3.8:27b think 끔 리뷰당 약 15초(하나씩), think 켬은 너무 느려 쓰지 않음 → 묶어서 보낸다
     escalation: ollama
     escalation-model: qwen3.8:27b
+    chat-model: gemma4:26b            # 채팅 추천 (조건 뽑기 · 고르기)
     escalation-threshold: 0.85         # 맛보기에서 gemma가 거의 0.9+ 확신 → 0.7은 1%만 걸려 상향
     summary-provider: auto             # auto | claude | ollama
     summary-claude-model: claude-sonnet-5-5
-    summary-ollama-model: gemma4:31b
+    summary-ollama-model: gemma4:26b   # 리뷰 분석과 같은 모델 (메모리 교체 없음)
   review:
     min-length: 20
     max-per-title: 100

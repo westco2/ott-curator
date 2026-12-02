@@ -128,7 +128,7 @@ class ReviewJobsIntegrationTest {
         Map<String, Object> s = jdbc.queryForMap("select * from title_review_summary where title_id = ?", movie);
         assertThat(s).containsEntry("one_liner", "가난과 계급을 꿰뚫는 블랙코미디")
                 .containsEntry("insufficient_reviews", true)   // 리뷰 4개 < 10개
-                .containsEntry("summary_model", "gemma4:31b")  // Claude 키가 없으면 로컬 모델
+                .containsEntry("summary_model", "gemma4:26b")  // Claude 키가 없으면 로컬 모델
                 .containsEntry("summary_review_count", 4);
 
         @SuppressWarnings("unchecked")
