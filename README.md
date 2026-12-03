@@ -1,6 +1,9 @@
-# ott-curator
+# 오늘 뭐 볼까?
 
 OTT(넷플릭스·티빙·웨이브·쿠팡플레이·디즈니+ 등) 작품을 한 곳에서 보고, 평점과 리뷰를 분석해 선호 표시 기반으로 추천하는 개인용 사이트.
+
+> 저장소 · 폴더 · 패키지 이름(`ott-curator`, `ott-curator-api`, `ott-curator-web`)은 예전 이름 그대로 둔다.
+> 화면에 보이는 사이트 이름만 "오늘 뭐 볼까?"이다.
 
 - 설계: [docs/DESIGN.md](docs/DESIGN.md)
 - 스택: Spring Boot 4.2 (Java 21) + Spring Batch 6 · React 19 + TypeScript (Vite) · PostgreSQL 17 + pgvector
