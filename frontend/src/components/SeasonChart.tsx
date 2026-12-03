@@ -1,13 +1,18 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Season } from '../api/client'
 
 /**
  * 시즌별 평점 추이 (꺾은선 + 점). 시즌은 시간 순서라 선으로 잇고, 평점 차이가 작아(7.3 vs 8.2)
  * 막대 대신 축을 좁힌 선 차트로 그린다. 계열 2개: IMDb(에피소드 평균), TMDB(시즌 점수, 없을 수 있음).
  * 색만으로 구분하지 않도록 범례 + 선 끝 이름 + 점 모양(원/사각)을 함께 쓰고, 표 보기를 둔다.
+ *
+ * 시즌이 많으면(심슨 가족 30+ 시즌) x축 이름을 1 · 2 · 5 · 10 간격으로 솎아 겹치지 않게 하고, 정확한 시즌은
+ * 마우스를 올리면 나오는 설명과 표 보기로 확인한다. 차트는 실제 화면 폭으로 그려 휴대폰에서도 글자가 작아지지 않는다.
  */
-const W = 640
 const H = 220
+/** x축 이름 하나에 필요한 최소 간격(px) */
+const LABEL_GAP = 36
+const STEPS = [1, 2, 5, 10, 20]
 const PAD = { top: 24, right: 64, bottom: 32, left: 36 }
 
 type Key = 'imdbScore' | 'tmdbScore'
@@ -20,6 +25,15 @@ export function SeasonChart({ seasons }: { seasons: Season[] }) {
   const data = seasons.filter((s) => s.seasonNumber > 0 && (s.imdbScore != null || s.tmdbScore != null))
   const [hover, setHover] = useState<number | null>(null)
   const [showTable, setShowTable] = useState(false)
+  const wrap = useRef<HTMLDivElement>(null)
+  const [W, setW] = useState(640)
+  useLayoutEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    const observer = new ResizeObserver(([e]) => setW(Math.max(280, Math.round(e.contentRect.width))))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [showTable])
   if (data.length < 2) return null
 
   const values = data.flatMap((s) => [s.imdbScore, s.tmdbScore]).filter((v): v is number => v != null)
@@ -29,6 +43,21 @@ export function SeasonChart({ seasons }: { seasons: Season[] }) {
   const y = (v: number) => PAD.top + ((hi - v) * (H - PAD.top - PAD.bottom)) / (hi - lo)
   const ticks = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
   const present = SERIES.filter((s) => data.some((d) => d[s.key] != null))
+  const band = (W - PAD.left - PAD.right) / (data.length - 1)
+  // 이름 간격이 LABEL_GAP 이상이 되는 가장 작은 간격 (1, 2, 5, 10, 20 시즌마다)
+  const step = STEPS.find((n) => band * n >= LABEL_GAP) ?? STEPS[STEPS.length - 1]
+  const showLabel = (i: number) => {
+    const n = data[i].seasonNumber
+    if (i === 0) return true
+    if (i === data.length - 1) return band * (data.length - 1 - lastLabeled(data.length - 1)) >= LABEL_GAP * 0.8
+    return n % step === 0 && band * i >= LABEL_GAP * 0.8   // 첫 시즌 이름과 너무 붙으면 생략
+  }
+  /** i보다 앞에서 이름이 붙는 마지막 시즌 위치 (마지막 시즌 이름이 바로 앞 이름과 겹치지 않게) */
+  function lastLabeled(i: number) {
+    for (let k = i - 1; k > 0; k--) if (data[k].seasonNumber % step === 0) return k
+    return 0
+  }
+  const dotR = band < 14 ? 3 : 4.5
 
   /** 값이 없는 시즌에서는 선을 끊는다 */
   const path = (key: Key) =>
@@ -85,28 +114,36 @@ export function SeasonChart({ seasons }: { seasons: Season[] }) {
           </tbody>
         </table>
       ) : (
-        <div className="chart-wrap">
-          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="시즌별 평점 추이" onMouseLeave={() => setHover(null)}>
+        <div className="chart-wrap" ref={wrap}>
+          <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="시즌별 평점 추이" onMouseLeave={() => setHover(null)}>
             {ticks.map((t) => (
               <g key={t}>
                 <line className="gridline" x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} />
                 <text className="axis" x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end">{t}</text>
               </g>
             ))}
-            {data.map((d, i) => (
-              <text key={d.seasonNumber} className="axis" x={x(i)} y={H - PAD.bottom + 18} textAnchor="middle">
-                S{d.seasonNumber}
-              </text>
-            ))}
+            {data.map((d, i) =>
+              showLabel(i) ? (
+                <g key={d.seasonNumber}>
+                  {step > 1 && <line className="tick" x1={x(i)} x2={x(i)} y1={H - PAD.bottom} y2={H - PAD.bottom + 4} />}
+                  <text className="axis" x={x(i)} y={H - PAD.bottom + 18} textAnchor="middle">
+                    {step > 1 ? d.seasonNumber : `S${d.seasonNumber}`}
+                  </text>
+                </g>
+              ) : null,
+            )}
+            {step > 1 && (
+              <text className="axis" x={W - PAD.right + 10} y={H - PAD.bottom + 18}>시즌</text>
+            )}
             {hover != null && <line className="crosshair" x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={H - PAD.bottom} />}
             {present.map((s) => (
               <g key={s.key} className={s.className}>
                 <path className="line" d={path(s.key)} />
                 {data.map((d, i) =>
                   d[s.key] == null ? null : s.shape === 'circle' ? (
-                    <circle key={i} className="dot" cx={x(i)} cy={y(d[s.key]!)} r={hover === i ? 6 : 4.5} />
+                    <circle key={i} className="dot" cx={x(i)} cy={y(d[s.key]!)} r={hover === i ? dotR + 1.5 : dotR} />
                   ) : (
-                    <rect key={i} className="dot" x={x(i) - 4.5} y={y(d[s.key]!) - 4.5} width={9} height={9} rx={2} />
+                    <rect key={i} className="dot" x={x(i) - dotR} y={y(d[s.key]!) - dotR} width={dotR * 2} height={dotR * 2} rx={dotR > 3 ? 2 : 1} />
                   ),
                 )}
               </g>
@@ -119,16 +156,16 @@ export function SeasonChart({ seasons }: { seasons: Season[] }) {
               <rect
                 key={i}
                 className="hit"
-                x={x(i) - (W - PAD.left - PAD.right) / (data.length - 1) / 2}
+                x={x(i) - band / 2}
                 y={PAD.top}
-                width={(W - PAD.left - PAD.right) / (data.length - 1)}
+                width={band}
                 height={H - PAD.top - PAD.bottom}
                 onMouseEnter={() => setHover(i)}
               />
             ))}
           </svg>
           {hover != null && (
-            <div className="tooltip" style={{ left: `${(x(hover) / W) * 100}%` }}>
+            <div className="tooltip" style={{ left: `${Math.min(Math.max(x(hover), 110), W - 110)}px` }}>
               <strong>시즌 {data[hover].seasonNumber}</strong>
               {data[hover].airDate && <span className="muted"> · {data[hover].airDate!.slice(0, 7)}</span>}
               {data[hover].imdbScore != null && (

@@ -255,7 +255,8 @@ code { background: var(--panel); padding: 1px 6px; border-radius: 4px; }
 .legend-item.s2 .legend-mark { background: var(--series-2); }
 .link-button { border: 0; background: none; color: var(--muted); cursor: pointer; text-decoration: underline; font-size: 13px; }
 .chart-wrap { position: relative; }
-.chart-wrap svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart-wrap svg { display: block; overflow: visible; max-width: 100%; }
+.season-chart .tick { stroke: var(--muted); stroke-width: 1; }
 .season-chart .gridline { stroke: var(--border); stroke-width: 1; }
 .season-chart .axis { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .season-chart .crosshair { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
