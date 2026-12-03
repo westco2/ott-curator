@@ -103,7 +103,7 @@ export interface TitleView {
   quality: { combinedPct: number | null; genrePct: number | null; qualityScore: number | null }
   genres: string[]
   tags: { code: string; nameKo: string; category: string }[]
-  credits: { name: string; role: 'DIRECTOR' | 'CREATOR' | 'CAST'; character: string | null; profilePath: string | null }[]
+  credits: { personId: number; name: string; role: 'DIRECTOR' | 'CREATOR' | 'CAST'; character: string | null; profilePath: string | null }[]
   providers: { providerId: number; name: string; logoPath: string | null; monetization: string }[]
   reviews: ReviewSummary | null
   awards: Award[]
@@ -209,6 +209,18 @@ export type Library = { liked: LibraryItem[]; toWatch: LibraryItem[]; watched: L
 /** 카드마다 내 표시를 그리기 위한 작품 id 목록 */
 export type Marks = { liked: number[]; disliked: number[]; watched: number[] }
 export type SemanticHit = { title: TitleCard; similarity: number }
+/** 작품 전체 출연 · 제작진 (TMDB에서 바로). role: 제작진은 "감독 · 각본" 같은 맡은 일, 출연진은 배역 */
+export type CreditPerson = { id: number; name: string; profilePath: string | null; role: string | null }
+export type FullCredits = { crew: CreditPerson[]; cast: CreditPerson[] }
+/** 사람 화면: 우리 카탈로그(국내 OTT)에 있는 작품만 카드로, totalWorks는 TMDB 전체 작품 수 */
+export type PersonPage = {
+  id: number
+  name: string
+  profilePath: string | null
+  knownFor: string | null
+  totalWorks: number
+  titles: { title: TitleCard; role: string }[]
+}
 
 export const api = {
   me: () => get<MeResponse>('/api/auth/me'),
@@ -238,6 +250,8 @@ export const api = {
   genres: () => get<Genre[]>('/api/genres'),
   featured: () => get<Featured[]>('/api/featured'),
   similar: (id: number) => get<TitleCard[]>(`/api/titles/${id}/similar`),
+  credits: (id: number) => get<FullCredits>(`/api/titles/${id}/credits`),
+  person: (id: number) => get<PersonPage>(`/api/people/${id}`),
   reactions: () => get<ReactedCard[]>('/api/reactions'),
   react: (id: number, reaction: Reaction | null) =>
     reaction ? send<void>('PUT', `/api/titles/${id}/reaction`, { reaction }) : send<void>('DELETE', `/api/titles/${id}/reaction`),

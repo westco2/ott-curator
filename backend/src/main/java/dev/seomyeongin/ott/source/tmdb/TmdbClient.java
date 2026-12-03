@@ -73,8 +73,12 @@ public class TmdbClient {
 
     /** 제목 검색 (한국어·영어·원제 등 여러 언어 제목에 걸림) */
     public DiscoverPage search(TitleType type, String query) {
+        return search(type, query, 1);
+    }
+
+    public DiscoverPage search(TitleType type, String query, int page) {
         return get("/search/" + type.tmdbPath(), Map.of("query", query, "language", props.language(),
-                "include_adult", "false"), DiscoverPage.class);
+                "include_adult", "false", "page", String.valueOf(page)), DiscoverPage.class);
     }
 
     /** 작품 상세 + 외부 ID · 키워드 · 출연진 · OTT · 리뷰를 한 번에 */
@@ -91,6 +95,18 @@ public class TmdbClient {
      */
     public JsonNode reviews(TitleType type, int tmdbId) {
         return get("/" + type.tmdbPath() + "/" + tmdbId + "/reviews", Map.of("page", "1"), JsonNode.class);
+    }
+
+    /** 작품 전체 출연 · 제작진. 영화는 credits, 드라마는 시즌 전체를 합친 aggregate_credits */
+    public JsonNode credits(TitleType type, int tmdbId) {
+        String path = type == TitleType.MOVIE ? "/movie/" + tmdbId + "/credits" : "/tv/" + tmdbId + "/aggregate_credits";
+        return get(path, Map.of("language", props.language()), JsonNode.class);
+    }
+
+    /** 사람 정보 + 출연 · 참여한 모든 작품(combined_credits: 영화와 드라마를 함께) */
+    public JsonNode person(int personId) {
+        return get("/person/" + personId, Map.of("language", props.language(), "append_to_response", "combined_credits"),
+                JsonNode.class);
     }
 
     private <T> T get(String path, Map<String, String> params, Class<T> type) {

@@ -10,6 +10,7 @@ import { LoginPage } from './pages/LoginPage'
 import { SignupPage } from './pages/SignupPage'
 import { UserMenu } from './components/UserMenu'
 import { MyPage } from './pages/MyPage'
+import { PersonPage } from './pages/PersonPage'
 import { RecommendPage } from './pages/RecommendPage'
 import { SearchPage } from './pages/SearchPage'
 import { TitlePage } from './pages/TitlePage'
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />
         <Route path="title/:id" element={<TitlePage />} />
+        <Route path="person/:id" element={<PersonPage />} />
         <Route path="*" element={<p className="notice">없는 페이지입니다.</p>} />
       </Route>
     </Routes>

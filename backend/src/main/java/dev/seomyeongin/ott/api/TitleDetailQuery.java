@@ -43,7 +43,8 @@ public class TitleDetailQuery {
     public record TagView(String code, String nameKo, String category) {
     }
 
-    public record CreditView(String name, String role, String character, String profilePath) {
+    /** personId: TMDB 사람 id (사람 화면 주소에 쓴다) */
+    public record CreditView(int personId, String name, String role, String character, String profilePath) {
     }
 
     public record ProviderOffer(int providerId, String name, String logoPath, String monetization) {
@@ -147,10 +148,10 @@ public class TitleDetailQuery {
 
     private List<CreditView> credits(long id) {
         return jdbc.sql("""
-                select p.name, c.role, c.character, p.profile_path from title_credit c join person p on p.id = c.person_id
+                select p.id, p.name, c.role, c.character, p.profile_path from title_credit c join person p on p.id = c.person_id
                 where c.title_id = ? order by case c.role when 'CAST' then 1 else 0 end, c.ord
-                """).param(id).query((rs, i) -> new CreditView(rs.getString(1), rs.getString(2), rs.getString(3),
-                        rs.getString(4))).list();
+                """).param(id).query((rs, i) -> new CreditView(rs.getInt(1), rs.getString(2), rs.getString(3),
+                        rs.getString(4), rs.getString(5))).list();
     }
 
     private List<ProviderOffer> providers(long id) {

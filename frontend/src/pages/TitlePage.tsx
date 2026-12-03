@@ -1,6 +1,7 @@
+import { X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { useParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router'
 import { api, TMDB_IMAGE, type Award, type ReviewSummary, type TitleView } from '../api/client'
 import { QualityBadge } from '../components/TitleCardView'
 import { SeasonChart } from '../components/SeasonChart'
@@ -102,24 +103,7 @@ export function TitlePage() {
 
           {t.awards.length > 0 && <AwardSection awards={t.awards} />}
 
-          {(directors.length > 0 || cast.length > 0) && (
-            <section>
-              <h2>제작 · 출연</h2>
-              <ul className="people">
-                {[...directors, ...cast].map((c, i) => (
-                  <li key={`${c.name}-${i}`}>
-                    {c.profilePath ? (
-                      <img className="face" src={`${TMDB_IMAGE}/w185${c.profilePath}`} alt="" loading="lazy" />
-                    ) : (
-                      <span className="face" aria-hidden />
-                    )}
-                    <strong>{c.name}</strong>
-                    <span className="muted">{c.role === 'CAST' ? (c.character ?? '출연') : c.role === 'DIRECTOR' ? '감독' : '제작'}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {(directors.length > 0 || cast.length > 0) && <People titleId={t.id} people={[...directors, ...cast]} />}
 
           {t.tags.length > 0 && (
             <section>
@@ -297,5 +281,90 @@ function AwardLine({ a }: { a: Award }) {
       {a.nameKo ?? a.nameEn}
       {a.year ? <span className="muted"> · {a.year}</span> : null}
     </li>
+  )
+}
+
+/** 모바일에서 처음에 보여 줄 사람 수 (PC는 저장된 사람 모두) */
+const PEOPLE_PREVIEW = 5
+
+/**
+ * 제작 · 출연. 수집 때 저장한 사람(감독 · 제작 + 출연 10명)을 먼저 보여 주고, 모바일은 그중 PEOPLE_PREVIEW명만.
+ * "전체 보기"는 TMDB에서 전체 출연 · 제작진을 받아 모달로. 사람을 누르면 그 사람의 작품 화면으로.
+ */
+function People({ titleId, people }: { titleId: number; people: TitleView['credits'] }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section>
+      <div className="section-head">
+        <h2>제작 · 출연</h2>
+        <button className="link-button" onClick={() => setOpen(true)} aria-haspopup="dialog">전체 보기</button>
+      </div>
+      <ul className="people preview">
+        {people.map((c, i) => (
+          <PersonItem key={`${c.personId}-${c.role}-${i}`} id={c.personId} name={c.name} profilePath={c.profilePath}
+            role={c.role === 'CAST' ? (c.character ?? '출연') : c.role === 'DIRECTOR' ? '감독' : '크리에이터'} />
+        ))}
+      </ul>
+      {people.length > PEOPLE_PREVIEW && (
+        <button className="secondary-button people-more" onClick={() => setOpen(true)}>전체 출연 · 제작진 보기</button>
+      )}
+      {open && <CreditsDialog titleId={titleId} fallback={people} onClose={() => setOpen(false)} />}
+    </section>
+  )
+}
+
+function PersonItem({ id, name, profilePath, role }: { id: number; name: string; profilePath: string | null; role: string | null }) {
+  return (
+    <li>
+      <Link to={`/person/${id}`} className="person-link">
+        {profilePath ? (
+          <img className="face" src={`${TMDB_IMAGE}/w185${profilePath}`} alt="" loading="lazy" />
+        ) : (
+          <span className="face" aria-hidden />
+        )}
+        <strong>{name}</strong>
+        <span className="muted">{role ?? '출연'}</span>
+      </Link>
+    </li>
+  )
+}
+
+/** 전체 출연 · 제작진 모달. TMDB에서 받지 못하면 저장해 둔 사람만이라도 보여 준다 */
+function CreditsDialog({ titleId, fallback, onClose }: { titleId: number; fallback: TitleView['credits']; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const credits = useQuery({ queryKey: ['credits', titleId], queryFn: () => api.credits(titleId), staleTime: 60 * 60_000 })
+  // 정리 함수에서 close()를 부르면 개발 모드(StrictMode)의 두 번 실행 때 close 이벤트 → onClose로 바로 닫혀 버린다.
+  // 모달은 화면에서 빠지면 저절로 닫히므로 열기만 한다
+  useEffect(() => {
+    if (ref.current && !ref.current.open) ref.current.showModal()
+  }, [])
+  const crew = credits.data?.crew
+    ?? fallback.filter((c) => c.role !== 'CAST').map((c) => ({ id: c.personId, name: c.name, profilePath: c.profilePath, role: c.role === 'DIRECTOR' ? '감독' : '크리에이터' }))
+  const cast = credits.data?.cast
+    ?? fallback.filter((c) => c.role === 'CAST').map((c) => ({ id: c.personId, name: c.name, profilePath: c.profilePath, role: c.character }))
+  return (
+    <dialog ref={ref} className="credits-dialog" aria-labelledby="credits-title" onClose={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="credits-body">
+        <header>
+          <h2 id="credits-title">제작 · 출연</h2>
+          <button className="icon-button" onClick={onClose} aria-label="닫기"><X size={20} aria-hidden /></button>
+        </header>
+        {credits.isPending && <p className="muted small" role="status">전체 출연진을 불러오는 중…</p>}
+        {credits.isError && <p className="muted small" role="status">전체 목록을 불러오지 못해 일부만 보여요.</p>}
+        {crew.length > 0 && (
+          <>
+            <h3>제작 <span className="muted">{crew.length}</span></h3>
+            <ul className="people">{crew.map((p) => <PersonItem key={`c${p.id}`} {...p} />)}</ul>
+          </>
+        )}
+        {cast.length > 0 && (
+          <>
+            <h3>출연 <span className="muted">{cast.length}</span></h3>
+            <ul className="people">{cast.map((p) => <PersonItem key={`a${p.id}`} {...p} />)}</ul>
+          </>
+        )}
+      </div>
+    </dialog>
   )
 }

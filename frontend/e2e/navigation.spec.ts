@@ -1,4 +1,4 @@
-import { API, expect, normalize, test } from './fixtures'
+import { API, expect, HOME_FIRST_TITLE, normalize, test } from './fixtures'
 
 /** 상단 메뉴(PC) 또는 아래 탭(휴대폰)의 링크 */
 const navLink = (page: import('@playwright/test').Page, name: string, isMobile: boolean) =>
@@ -75,4 +75,21 @@ test('작품이 1편뿐인 줄도 카드가 지나치게 커지지 않는다', a
   const single = await page.locator('.row').nth(2).locator('.row-track > li').first().boundingBox()
   expect(single!.width).toBeLessThan(full!.width * 1.41)   // 조금 커질 수는 있어도 화면만큼 커지지 않는다
   expect(single!.width).toBeGreaterThanOrEqual(full!.width - 1)
+})
+
+test('제작 · 출연: PC는 저장된 사람 모두, 모바일은 5명 + 전체 보기 버튼', async ({ page, api, isMobile }) => {
+  await api()
+  await page.goto(`/title/${HOME_FIRST_TITLE}`)
+  const people = page.locator('.people.preview li')
+  await expect(people.first()).toBeAttached()
+  const total = await people.count()
+  expect(total).toBeGreaterThan(5)
+  const more = page.getByRole('button', { name: '전체 출연 · 제작진 보기' })
+  if (isMobile) {
+    await expect(people.filter({ visible: true })).toHaveCount(5)
+    await expect(more).toBeVisible()
+  } else {
+    await expect(people.filter({ visible: true })).toHaveCount(total)
+    await expect(more).toBeHidden()
+  }
 })
