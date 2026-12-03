@@ -1,0 +1,16 @@
+{
+  "name": "오늘 뭐 볼까?",
+  "short_name": "뭐 볼까?",
+  "description": "여러 OTT의 작품을 한곳에서 모아 보고 취향에 맞춰 골라 주는 사이트",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#0f1115",
+  "lang": "ko",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

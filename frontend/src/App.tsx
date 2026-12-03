@@ -1,5 +1,6 @@
 import { NavLink, Outlet, Route, Routes, Link, useLocation } from 'react-router'
 import { useEffect } from 'react'
+import { Bookmark, Compass, House, Sparkles } from 'lucide-react'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Logo } from './components/Logo'
 import { SearchBar } from './components/SearchBar'
@@ -56,6 +57,13 @@ function Layout() {
           <Outlet />
         </ErrorBoundary>
       </main>
+      {/* 휴대폰: 상단 메뉴 대신 아래 탭 (홈 화면 앱처럼 엄지로 누르기 쉽게) */}
+      <nav className="tabbar" aria-label="주요 메뉴">
+        <NavLink to="/" end><House size={22} aria-hidden /><span>홈</span></NavLink>
+        <NavLink to="/browse"><Compass size={22} aria-hidden /><span>둘러보기</span></NavLink>
+        <NavLink to="/recommend"><Sparkles size={22} aria-hidden /><span>추천받기</span></NavLink>
+        <NavLink to="/my"><Bookmark size={22} aria-hidden /><span>내 목록</span></NavLink>
+      </nav>
       <footer className="footer muted">
         <p><strong>오늘 뭐 볼까?</strong> · 여러 OTT의 작품을 한곳에서 모아 보는 개인 비상업 프로젝트</p>
         <p>
