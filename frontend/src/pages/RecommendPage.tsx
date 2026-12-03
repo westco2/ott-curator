@@ -95,7 +95,7 @@ export function RecommendPage() {
                             <b>{title.titleKo ?? title.originalTitle}</b>
                             <span className="muted small">
                               {[title.type === 'MOVIE' ? '영화' : '드라마', title.releaseDate?.slice(0, 4), title.genres.slice(0, 2).join(' · ')].filter(Boolean).join(' · ')}
-                              {title.qualityPct != null && <> · <QualityBadge pct={title.qualityPct} /></>}
+                              <QualityBadge pct={title.qualityPct} prefix=" · " />
                             </span>
                             <span className="pick-reason">{reason}</span>
                           </span>

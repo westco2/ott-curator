@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Search, X } from 'lucide-react'
 import { api, TMDB_IMAGE } from '../api/client'
 
-/** 상단 검색창: 제목 · 원제 · 초성("ㅇㅈㅇㄱㅇ"), 입력하면 자동완성 8개, Enter는 검색 결과 페이지 */
+/**
+ * 상단 검색: 평소에는 돋보기 버튼만 보이고, 누르거나 "/" 키를 누르면 검색창이 열린다.
+ * 제목 · 원제 · 초성("ㅇㅈㅇㄱㅇ"), 입력하면 자동완성 8개, Enter는 검색 결과 페이지. Esc나 바깥을 누르면 닫힌다.
+ */
 export function SearchBar() {
   const [params] = useSearchParams()
   const [text, setText] = useState(params.get('q') ?? '')
@@ -13,6 +17,31 @@ export function SearchBar() {
   const navigate = useNavigate()
   const listId = useId()
   const boxRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const onSearchPage = useLocation().pathname === '/search'
+  const [expanded, setExpanded] = useState(onSearchPage)
+  const isOpen = expanded || onSearchPage
+
+  const expand = () => {
+    setExpanded(true)
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }
+  const collapse = () => {
+    setOpen(false)
+    if (!onSearchPage) setExpanded(false)
+  }
+
+  // "/" 키로 검색 열기 (입력 중일 때는 제외)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return
+      e.preventDefault()
+      expand()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(text.trim()), 200)
@@ -21,7 +50,9 @@ export function SearchBar() {
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
-      if (!boxRef.current?.contains(e.target as Node)) setOpen(false)
+      if (boxRef.current?.contains(e.target as Node)) return
+      setOpen(false)
+      if (!inputRef.current?.value) setExpanded(false)
     }
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
@@ -38,6 +69,10 @@ export function SearchBar() {
   const go = (path: string) => {
     setOpen(false)
     setActive(-1)
+    if (!path.startsWith('/search')) {
+      setExpanded(false)
+      setText('')
+    }
     navigate(path)
   }
 
@@ -50,7 +85,8 @@ export function SearchBar() {
       e.preventDefault()
       setActive((i) => Math.max(i - 1, -1))
     } else if (e.key === 'Escape') {
-      setOpen(false)
+      collapse()
+      inputRef.current?.blur()
     } else if (e.key === 'Enter') {
       e.preventDefault()
       if (active >= 0 && items[active]) go(`/title/${items[active].id}`)
@@ -58,9 +94,19 @@ export function SearchBar() {
     }
   }
 
+  if (!isOpen) {
+    return (
+      <button className="search-toggle" onClick={expand} aria-label="검색 열기 ( / )" title="검색 ( / )">
+        <Search size={20} aria-hidden />
+      </button>
+    )
+  }
+
   return (
-    <div className="search" ref={boxRef}>
+    <div className="search open" ref={boxRef}>
+      <Search className="search-icon" size={18} aria-hidden />
       <input
+        ref={inputRef}
         type="search"
         placeholder="제목, 원제, 초성으로 검색 (예: ㅇㅈㅇㄱㅇ)"
         value={text}
@@ -77,6 +123,11 @@ export function SearchBar() {
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
         aria-label="작품 검색"
       />
+      {!onSearchPage && (
+        <button className="search-close" onClick={() => { setText(''); collapse() }} aria-label="검색 닫기">
+          <X size={18} aria-hidden />
+        </button>
+      )}
       {open && items.length > 0 && (
         <ul className="suggest" id={listId} role="listbox">
           {items.map((t, i) => (

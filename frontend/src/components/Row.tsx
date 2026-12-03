@@ -1,15 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { TMDB_IMAGE, type HomeRow } from '../api/client'
-import { QualityBadge } from './TitleCardView'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { QualityBadge, topPercent } from './TitleCardView'
 
 const GAP = 12
 /** 카드 최소 너비: 좁은 화면에서는 작게 해서 한 화면에 3장 이상, 아주 넓은 화면에서는 조금 크게 */
 const minCard = (width: number) => (width < 600 ? 104 : width < 1600 ? 150 : 180)
 
 /**
- * 홈의 가로 줄. 화살표를 누르면 카드가 한 칸씩 미끄러지고, 끌거나 가로로 스크롤하면 그만큼 여러 칸 이동해
- * 카드 위치에 멈춘다. 첫 카드 · 마지막 카드를 넘어서는 밀리지 않는다. 오른쪽 위 막대는 전체 중 지금 보이는 구간.
+ * 홈의 가로 줄. 화살표를 누르면 카드가 한 칸씩 미끄러지고, 끌면(터치 · 마우스) 그만큼 여러 칸 이동해
+ * 카드 위치에 멈춘다. 가로 휠 · 트랙패드 스크롤은 쓰지 않는다 (브라우저 뒤로 · 앞으로 가기 제스처와 겹친다). 첫 카드 · 마지막 카드를 넘어서는 밀리지 않는다. 오른쪽 위 막대는 전체 중 지금 보이는 구간.
  * 카드에 마우스를 올리면 평점 · 상위 % · 장르가 포스터 위에 뜬다.
  */
 export function Row({ row }: { row: HomeRow }) {
@@ -44,7 +45,7 @@ export function Row({ row }: { row: HomeRow }) {
   const offset = -current * step + (drag?.dx ?? 0)
   const top10 = row.kind === 'TOP10'
 
-  /** 끌기 · 가로 스크롤이 끝났을 때: 움직인 거리만큼 여러 칸 이동하고 가장 가까운 카드에 멈춘다. 1/4칸만 움직여도 한 칸은 넘어간다 */
+  /** 끌기가 끝났을 때: 움직인 거리만큼 여러 칸 이동하고 가장 가까운 카드에 멈춘다. 1/4칸만 움직여도 한 칸은 넘어간다 */
   const settle = (dx: number) => {
     const cards = dx / step
     const n = Math.abs(cards) < 0.25 ? 0 : Math.sign(cards) * Math.max(1, Math.round(Math.abs(cards)))
@@ -53,35 +54,6 @@ export function Row({ row }: { row: HomeRow }) {
   }
   /** 첫 카드 · 마지막 카드를 넘어서는 움직이지 않는다 */
   const damp = (dx: number) => Math.max(-(maxStart - current) * step, Math.min(current * step, dx))
-
-  // 가로 스크롤(트랙패드 좌우 쓸기, Shift + 휠). 브라우저 '뒤로 가기' 제스처를 막으려면 passive가 아닌 리스너가 필요하다
-  const latest = useRef({ settle, damp })
-  latest.current = { settle, damp }
-  const wheel = useRef({ acc: 0, timer: 0 })
-  useEffect(() => {
-    const el = viewport.current
-    if (!el) return
-    const state = wheel.current
-    const onWheel = (e: WheelEvent) => {
-      const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
-      const delta = horizontal ? e.deltaX : e.shiftKey ? e.deltaY : 0
-      if (!delta) return // 위아래 휠은 페이지 스크롤
-      e.preventDefault()
-      // 끝에 닿은 뒤 더 민 양은 쌓지 않는다 (반대로 돌아올 때 바로 움직이도록)
-      state.acc = -latest.current.damp(-(state.acc + (e.deltaMode === 1 ? delta * 40 : delta)))
-      setDrag({ startX: 0, dx: -state.acc })
-      window.clearTimeout(state.timer)
-      state.timer = window.setTimeout(() => {
-        latest.current.settle(-state.acc)
-        state.acc = 0
-      }, 140)
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => {
-      el.removeEventListener('wheel', onWheel)
-      window.clearTimeout(state.timer)
-    }
-  }, [])
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
@@ -119,7 +91,7 @@ export function Row({ row }: { row: HomeRow }) {
       </header>
       <div className="row-body">
         {current > 0 && (
-          <button className="row-arrow left" onClick={() => go(current - 1)} aria-label={`${row.title} 이전`}>‹</button>
+          <button className="row-arrow left" onClick={() => go(current - 1)} aria-label={`${row.title} 이전`}><ChevronLeft size={36} aria-hidden /></button>
         )}
         <div
           className="row-viewport"
@@ -171,8 +143,8 @@ export function Row({ row }: { row: HomeRow }) {
                           {t.tmdbScore != null && <span><b>TMDB</b> {t.tmdbScore.toFixed(1)}</span>}
                           {t.imdbScore != null && <span><b>IMDb</b> {t.imdbScore.toFixed(1)}</span>}
                         </span>
-                        {t.qualityPct != null && (
-                          <span className="row-hover-quality">상위 {Math.max(1, Math.round((1 - t.qualityPct) * 100))}%</span>
+                        {t.qualityPct != null && topPercent(t.qualityPct) <= 50 && (
+                          <span className="row-hover-quality">상위 {topPercent(t.qualityPct)}%</span>
                         )}
                         {t.genres.length > 0 && <span className="row-hover-genres">{t.genres.slice(0, 3).join(' · ')}</span>}
                       </span>
@@ -183,7 +155,7 @@ export function Row({ row }: { row: HomeRow }) {
                     </span>
                     <span className="row-meta muted">
                       {t.releaseDate?.slice(0, 4)}
-                      {t.qualityPct != null && <> · <QualityBadge pct={t.qualityPct} /></>}
+                      <QualityBadge pct={t.qualityPct} prefix=" · " />
                     </span>
                   </Link>
                 </li>
@@ -192,7 +164,7 @@ export function Row({ row }: { row: HomeRow }) {
           </ol>
         </div>
         {current < maxStart && (
-          <button className="row-arrow right" onClick={() => go(current + 1)} aria-label={`${row.title} 다음`}>›</button>
+          <button className="row-arrow right" onClick={() => go(current + 1)} aria-label={`${row.title} 다음`}><ChevronRight size={36} aria-hidden /></button>
         )}
       </div>
     </section>

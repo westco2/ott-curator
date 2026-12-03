@@ -36,30 +36,43 @@ export function BrowsePage() {
         <p className="muted">{titles.isSuccess ? `${total.toLocaleString()}편` : ''}</p>
       </div>
       <nav className="filters" aria-label="필터">
-        <div className="chips">
-          <Chip active={!type} onClick={() => set('type', undefined)}>전체</Chip>
-          <Chip active={type === 'MOVIE'} onClick={() => set('type', 'MOVIE')}>영화</Chip>
-          <Chip active={type === 'TV'} onClick={() => set('type', 'TV')}>드라마</Chip>
-          <span className="divider" aria-hidden />
-          <Chip active={sort === 'POPULAR'} onClick={() => set('sort', undefined)}>인기순</Chip>
-          <Chip active={sort === 'QUALITY'} onClick={() => set('sort', 'QUALITY')}>평점순</Chip>
-          <Chip active={sort === 'LATEST'} onClick={() => set('sort', 'LATEST')}>최신순</Chip>
+        <div className="filter-line">
+          <Segmented
+            label="종류"
+            value={type ?? ''}
+            options={[['', '전체'], ['MOVIE', '영화'], ['TV', '드라마']]}
+            onChange={(v) => set('type', v || undefined)}
+          />
+          <Segmented
+            label="정렬"
+            value={sort}
+            options={[['POPULAR', '인기순'], ['QUALITY', '평점순'], ['LATEST', '최신순']]}
+            onChange={(v) => set('sort', v === 'POPULAR' ? undefined : v)}
+          />
         </div>
-        <div className="chips">
-          <Chip active={!provider} onClick={() => set('provider', undefined)}>모든 OTT</Chip>
+        <div className="filter-line" role="group" aria-label="OTT">
+          <button className={`ott-chip all${!provider ? ' active' : ''}`} aria-pressed={!provider} onClick={() => set('provider', undefined)}>
+            모든 OTT
+          </button>
           {providers.map((p) => (
-            <Chip key={p.id} active={provider === p.id} onClick={() => set('provider', String(p.id))}>
-              {p.logoPath && <img src={`${TMDB_IMAGE}/w45${p.logoPath}`} alt="" />}
-              {p.name}
-            </Chip>
+            <button
+              key={p.id}
+              className={`ott-chip${provider === p.id ? ' active' : ''}`}
+              aria-pressed={provider === p.id}
+              aria-label={p.name}
+              title={p.name}
+              onClick={() => set('provider', provider === p.id ? undefined : String(p.id))}
+            >
+              {p.logoPath ? <img src={`${TMDB_IMAGE}/w92${p.logoPath}`} alt="" /> : p.name}
+            </button>
           ))}
         </div>
-        <div className="chips">
+        <div className="genre-scroll" role="group" aria-label="장르">
           <Chip active={!genre} onClick={() => set('genre', undefined)}>모든 장르</Chip>
           {genres.data
             ?.filter((g) => g.count > 0)
             .map((g) => (
-              <Chip key={g.code} active={genre === g.code} onClick={() => set('genre', g.code)}>
+              <Chip key={g.code} active={genre === g.code} onClick={() => set('genre', genre === g.code ? undefined : g.code)}>
                 {g.nameKo}
               </Chip>
             ))}
@@ -69,7 +82,7 @@ export function BrowsePage() {
       {titles.isError && <p className="notice">목록을 불러오지 못했습니다. 백엔드(8097)가 켜져 있는지 확인하세요.</p>}
       <ul className="grid">
         {items.map((t) => (
-          <TitleCardView key={t.id} title={t} providerById={byId} />
+          <TitleCardView key={t.id} title={t} providerById={byId} showType={!type} />
         ))}
       </ul>
       {titles.hasNextPage && (
@@ -86,5 +99,22 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
     <button className={`chip${active ? ' active' : ''}`} aria-pressed={active} onClick={onClick}>
       {children}
     </button>
+  )
+}
+
+function Segmented({ label, value, options, onChange }: {
+  label: string
+  value: string
+  options: [string, string][]
+  onChange: (value: string) => void
+}) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={v} className={value === v ? 'active' : undefined} aria-pressed={value === v} onClick={() => onChange(v)}>
+          {text}
+        </button>
+      ))}
+    </div>
   )
 }

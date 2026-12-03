@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
+import { Hero } from '../components/Hero'
 import { Row } from '../components/Row'
 
 export function HomePage() {
@@ -9,6 +10,7 @@ export function HomePage() {
   if (home.data.length === 0) return <p className="notice">아직 작품이 없습니다. 관리 API로 수집 잡을 실행하세요.</p>
   return (
     <div className="rows">
+      <Hero />
       {home.data.map((row) => (
         <Row key={row.key} row={row} />
       ))}

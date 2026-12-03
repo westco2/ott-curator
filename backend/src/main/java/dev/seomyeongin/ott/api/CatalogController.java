@@ -29,9 +29,11 @@ public class CatalogController {
     private final TitleQueryRepository titles;
     private final TitleDetailQuery details;
     private final HomeRows home;
+    private final ShowcaseQuery showcase;
 
     public CatalogController(ProviderRepository providers, TitleQueryRepository titles, TitleDetailQuery details,
-            HomeRows home) {
+            HomeRows home, ShowcaseQuery showcase) {
+        this.showcase = showcase;
         this.providers = providers;
         this.titles = titles;
         this.details = details;
@@ -42,6 +44,21 @@ public class CatalogController {
     @GetMapping("/home")
     public List<HomeRows.Row> home() {
         return home.rows();
+    }
+
+    /** 홈 맨 위 대표 작품 (큰 배경 이미지) */
+    @GetMapping("/featured")
+    public List<ShowcaseQuery.Featured> featured() {
+        return showcase.featured(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")));
+    }
+
+    /** 비슷한 작품 (감독 · 작가 · 태그 · 장르 겹침 + 품질) */
+    @GetMapping("/titles/{id}/similar")
+    public List<TitleCard> similar(@PathVariable long id) {
+        if (!details.exists(id)) {
+            throw new NotFoundException("없는 작품: " + id);
+        }
+        return showcase.similar(id, 20);
     }
 
     /** 제목 검색 (한글 제목 · 원제 · 초성). 자동완성은 limit을 작게 */

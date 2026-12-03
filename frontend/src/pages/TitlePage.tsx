@@ -1,15 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useParams } from 'react-router'
-import { api, TMDB_IMAGE, type Award, type ReviewSummary } from '../api/client'
+import { api, TMDB_IMAGE, type Award, type ReviewSummary, type TitleView } from '../api/client'
 import { QualityBadge } from '../components/TitleCardView'
 import { SeasonChart } from '../components/SeasonChart'
 import { ReactionButtons } from '../components/ReactionButtons'
+import { Row } from '../components/Row'
 
 const ASPECT_KO: Record<string, string> = {
   ACTING: '연기', STORY: '이야기', DIRECTION: '연출', VISUALS: '영상미', MUSIC: '음악', ENDING: '결말',
 }
 const MONETIZATION_KO: Record<string, string> = { FLATRATE: '구독', FREE: '무료', ADS: '광고형', RENT: '대여', BUY: '구매' }
 
+/** 작품 상세: 위는 배경 이미지와 기본 정보, 아래는 본문(왼쪽) + 볼 수 있는 곳 · 평점(오른쪽), 맨 아래 비슷한 작품 */
 export function TitlePage() {
   const id = Number(useParams().id)
   const title = useQuery({ queryKey: ['title', id], queryFn: () => api.title(id), enabled: Number.isFinite(id) })
@@ -18,6 +21,7 @@ export function TitlePage() {
     queryFn: () => api.seasons(id),
     enabled: title.data?.type === 'TV',
   })
+  const similar = useQuery({ queryKey: ['similar', id], queryFn: () => api.similar(id), enabled: title.isSuccess })
 
   if (title.isPending) return <p className="muted">불러오는 중…</p>
   if (title.isError) return <p className="notice">작품을 찾을 수 없습니다.</p>
@@ -38,127 +42,196 @@ export function TitlePage() {
       <header className="title-hero" style={t.backdropPath ? { backgroundImage: `url(${TMDB_IMAGE}/w1280${t.backdropPath})` } : undefined}>
         <div className="title-hero-inner">
           {t.posterPath && <img className="title-poster" src={`${TMDB_IMAGE}/w342${t.posterPath}`} alt="" />}
-          <div>
+          <div className="title-head">
             <h1>{t.titleKo ?? t.originalTitle}</h1>
             {t.originalTitle && t.originalTitle !== t.titleKo && <p className="muted">{t.originalTitle}</p>}
             <p className="muted">{meta.join(' · ')}</p>
             <p className="genres">{t.genres.map((g) => <span key={g} className="pill">{g}</span>)}</p>
-            <p className="scores big">
-              {t.tmdb && <span>TMDB {t.tmdb.score.toFixed(1)} <small className="muted">({t.tmdb.votes.toLocaleString()}표)</small></span>}
-              {t.imdb && <span>IMDb {t.imdb.score.toFixed(1)} <small className="muted">({t.imdb.votes.toLocaleString()}표)</small></span>}
-              {t.quality.combinedPct != null && <QualityBadge pct={t.quality.combinedPct} />}
-            </p>
             {t.reviews?.oneLiner && <p className="one-liner">“{t.reviews.oneLiner}”</p>}
             <ReactionButtons id={t.id} reaction={t.reaction} />
           </div>
         </div>
       </header>
 
-      <div className="title-body">
-        <section>
-          <h2>볼 수 있는 곳</h2>
-          {t.providers.length === 0 ? (
-            <p className="muted">지금은 구독형 OTT에 없습니다.</p>
-          ) : (
-            <ul className="offers">
-              {t.providers.map((p) => (
-                <li key={`${p.providerId}-${p.monetization}`}>
-                  {p.logoPath && <img src={`${TMDB_IMAGE}/w92${p.logoPath}`} alt="" />}
-                  <span>{p.name}</span>
-                  <span className="muted">{MONETIZATION_KO[p.monetization] ?? p.monetization}</span>
-                </li>
-              ))}
-            </ul>
+      <div className="title-layout">
+        <aside className="title-side">
+          <RatingCard t={t} />
+          <section className="side-card">
+            <h2>볼 수 있는 곳</h2>
+            {t.providers.length === 0 ? (
+              <p className="muted small">지금은 OTT에 없습니다.</p>
+            ) : (
+              <ul className="offers">
+                {t.providers.map((p) => (
+                  <li key={`${p.providerId}-${p.monetization}`}>
+                    {p.logoPath && <img src={`${TMDB_IMAGE}/w92${p.logoPath}`} alt="" />}
+                    <span>{p.name}</span>
+                    <span className={`offer-kind ${p.monetization.toLowerCase()}`}>{MONETIZATION_KO[p.monetization] ?? p.monetization}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </aside>
+
+        <div className="title-body">
+          {t.overview && (
+            <section>
+              <h2>줄거리</h2>
+              <p className="overview">{t.overview}</p>
+            </section>
           )}
-        </section>
 
-        {t.overview && (
-          <section>
-            <h2>줄거리</h2>
-            <p className="overview">{t.overview}</p>
-          </section>
-        )}
+          {t.reviews && <ReviewSection r={t.reviews} />}
 
-        {t.type === 'TV' && seasons.data && seasons.data.filter((s) => s.seasonNumber > 0).length >= 2 && (
-          <section>
-            <h2>시즌별 평점</h2>
-            <SeasonChart seasons={seasons.data} />
-          </section>
-        )}
+          {t.type === 'TV' && seasons.data && seasons.data.filter((s) => s.seasonNumber > 0).length >= 2 && (
+            <section>
+              <h2>시즌별 평점</h2>
+              <SeasonChart seasons={seasons.data} />
+            </section>
+          )}
 
-        {t.awards.length > 0 && <AwardSection awards={t.awards} />}
+          {t.awards.length > 0 && <AwardSection awards={t.awards} />}
 
-        {t.reviews && <ReviewSection r={t.reviews} />}
+          {(directors.length > 0 || cast.length > 0) && (
+            <section>
+              <h2>제작 · 출연</h2>
+              <ul className="people">
+                {[...directors, ...cast].map((c, i) => (
+                  <li key={`${c.name}-${i}`}>
+                    {c.profilePath ? (
+                      <img className="face" src={`${TMDB_IMAGE}/w185${c.profilePath}`} alt="" loading="lazy" />
+                    ) : (
+                      <span className="face" aria-hidden />
+                    )}
+                    <strong>{c.name}</strong>
+                    <span className="muted">{c.role === 'CAST' ? (c.character ?? '출연') : c.role === 'DIRECTOR' ? '감독' : '제작'}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-        {(directors.length > 0 || cast.length > 0) && (
-          <section>
-            <h2>제작 · 출연</h2>
-            <ul className="people">
-              {[...directors, ...cast].map((c, i) => (
-                <li key={`${c.name}-${i}`}>
-                  {c.profilePath ? (
-                    <img className="face" src={`${TMDB_IMAGE}/w185${c.profilePath}`} alt="" loading="lazy" />
-                  ) : (
-                    <span className="face" aria-hidden />
-                  )}
-                  <strong>{c.name}</strong>
-                  <span className="muted">{c.role === 'CAST' ? (c.character ?? '출연') : c.role === 'DIRECTOR' ? '감독' : '제작'}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {t.tags.length > 0 && (
-          <section>
-            <h2>태그</h2>
-            <p className="genres">{t.tags.map((tag) => <span key={tag.code} className="pill">#{tag.nameKo}</span>)}</p>
-          </section>
-        )}
+          {t.tags.length > 0 && (
+            <section>
+              <h2>태그</h2>
+              <p className="genres">{t.tags.map((tag) => <span key={tag.code} className="pill">#{tag.nameKo}</span>)}</p>
+            </section>
+          )}
+        </div>
       </div>
+
+      {similar.data && similar.data.length >= 4 && (
+        <div className="similar">
+          <Row row={{ key: `similar-${t.id}`, title: '비슷한 작품', subtitle: '감독 · 소재 · 분위기가 겹치는 작품', kind: 'ROW', items: similar.data, ranks: null }} />
+        </div>
+      )}
     </article>
   )
 }
 
+/** TMDB · IMDb 평점과 품질 순위 */
+function RatingCard({ t }: { t: TitleView }) {
+  if (!t.tmdb && !t.imdb) return null
+  return (
+    <section className="side-card rating-card">
+      <h2>평점</h2>
+      <dl className="ratings">
+        {t.tmdb && (
+          <div>
+            <dt>TMDB</dt>
+            <dd><b>{t.tmdb.score.toFixed(1)}</b><span className="muted">{t.tmdb.votes.toLocaleString()}표</span></dd>
+          </div>
+        )}
+        {t.imdb && (
+          <div>
+            <dt>IMDb</dt>
+            <dd><b>{t.imdb.score.toFixed(1)}</b><span className="muted">{t.imdb.votes.toLocaleString()}표</span></dd>
+          </div>
+        )}
+      </dl>
+      {t.quality.combinedPct != null && (
+        <p className="small muted rating-rank">
+          <QualityBadge pct={t.quality.combinedPct} /> {t.type === 'MOVIE' ? '영화' : '드라마'} 중 순위 (투표 수 보정)
+        </p>
+      )}
+    </section>
+  )
+}
+
+/**
+ * 리뷰 여론: 긍정 · 혼합 · 부정 비율 막대, 측면별 호평/혹평 막대(가운데 기준 좌우), AI 요약.
+ * 색은 긍정 = 파랑, 부정 = 주황, 혼합 = 회색 (색맹에도 구분되는 조합). 숫자 라벨을 함께 써서 색만으로 읽지 않게 한다.
+ */
 function ReviewSection({ r }: { r: ReviewSummary }) {
   const aspects = Object.entries(r.aspects)
     .map(([k, v]) => ({ name: ASPECT_KO[k] ?? k, ...v, total: v.pos + v.neg + v.neu }))
-    .filter((a) => a.total > 0)
+    .filter((a) => a.pos + a.neg > 0)
     .sort((a, b) => b.total - a.total)
+  const maxSide = Math.max(1, ...aspects.map((a) => Math.max(a.pos, a.neg)))
   const hasSummary = r.oneLiner != null
   if (r.reviewCount === 0 && !hasSummary) return null
+  const pct = (n: number) => (r.reviewCount ? Math.round((n / r.reviewCount) * 100) : 0)
   return (
-    <section>
-      <h2>리뷰 여론</h2>
+    <section className="reviews">
+      <h2>리뷰 여론 <span className="muted small">리뷰 {r.reviewCount}개 분석</span></h2>
       {r.reviewCount > 0 && (
-        <>
-          <p>
-            리뷰 {r.reviewCount}개 · 긍정 {r.positiveCount} · 부정 {r.negativeCount} · 혼합 {r.mixedCount}
-            {r.positiveRatio != null && <> · 호평 {Math.round(r.positiveRatio * 100)}%</>}
-          </p>
-          {aspects.length > 0 && (
-            <ul className="aspects">
-              {aspects.map((a) => (
-                <li key={a.name}>
-                  <span>{a.name}</span>
-                  <span className="muted">호평 {a.pos} · 혹평 {a.neg}{a.neu ? ` · 중립 ${a.neu}` : ''}</span>
-                </li>
-              ))}
-            </ul>
+        <div className="review-card">
+          {r.positiveRatio != null && (
+            <p className="review-score">
+              <b>{Math.round(r.positiveRatio * 100)}%</b> 호평
+              <span className="muted small"> (혼합 리뷰는 절반으로 계산)</span>
+              {r.reviewCount < 5 && <span className="muted small"> · 리뷰가 적어 참고용</span>}
+            </p>
           )}
-        </>
+          <div className="sentiment-bar" role="img" aria-label={`긍정 ${r.positiveCount}개, 혼합 ${r.mixedCount}개, 부정 ${r.negativeCount}개`}>
+            {r.positiveCount > 0 && <span className="pos" style={{ flexGrow: r.positiveCount }} />}
+            {r.mixedCount > 0 && <span className="mix" style={{ flexGrow: r.mixedCount }} />}
+            {r.negativeCount > 0 && <span className="neg" style={{ flexGrow: r.negativeCount }} />}
+          </div>
+          <ul className="sentiment-legend">
+            <li><i className="pos" />긍정 {r.positiveCount}<span className="muted"> ({pct(r.positiveCount)}%)</span></li>
+            <li><i className="mix" />혼합 {r.mixedCount}<span className="muted"> ({pct(r.mixedCount)}%)</span></li>
+            <li><i className="neg" />부정 {r.negativeCount}<span className="muted"> ({pct(r.negativeCount)}%)</span></li>
+          </ul>
+
+          {aspects.length > 0 && (
+            <div className="aspect-chart">
+              <p className="aspect-head muted small"><span>혹평</span><span /><span>호평</span></p>
+              <ul>
+                {aspects.map((a) => (
+                  <li key={a.name} aria-label={`${a.name}: 호평 ${a.pos}, 혹평 ${a.neg}`}>
+                    <span className="aspect-neg">
+                      <span className="num">{a.neg || ''}</span>
+                      <span className="bar neg" style={{ width: `${(a.neg / maxSide) * 100}%` }} />
+                    </span>
+                    <span className="aspect-name">{a.name}</span>
+                    <span className="aspect-pos">
+                      <span className="bar pos" style={{ width: `${(a.pos / maxSide) * 100}%` }} />
+                      <span className="num">{a.pos || ''}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       )}
       {hasSummary && (
         <div className="ai-summary">
-          {r.consensus && <p>{r.consensus}</p>}
+          {r.consensus && <p className="consensus">{r.consensus}</p>}
           <div className="pros-cons">
-            <div><h3>장점</h3><ul>{r.pros.map((p) => <li key={p}>{p}</li>)}</ul></div>
-            <div><h3>아쉬운 점</h3><ul>{r.cons.map((c) => <li key={c}>{c}</li>)}</ul></div>
+            {r.pros.length > 0 && <div className="pros"><h3>좋았던 점</h3><ul>{r.pros.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+            {r.cons.length > 0 && <div className="cons"><h3>아쉬운 점</h3><ul>{r.cons.map((c) => <li key={c}>{c}</li>)}</ul></div>}
           </div>
-          {r.recommendFor && <p><strong>추천</strong> {r.recommendFor}</p>}
-          {r.notFor && <p><strong>비추천</strong> {r.notFor}</p>}
+          {(r.recommendFor || r.notFor) && (
+            <dl className="fit">
+              {r.recommendFor && <><dt>이런 분께</dt><dd>{r.recommendFor}</dd></>}
+              {r.notFor && <><dt>이런 분은 글쎄</dt><dd>{r.notFor}</dd></>}
+            </dl>
+          )}
           <p className="muted small">
-            AI가 리뷰 분석 결과를 바탕으로 쓴 요약입니다 ({r.summaryModel}){r.insufficientReviews ? ' · 리뷰가 적어 줄거리 위주로 작성' : ''}.
+            AI가 리뷰 분석 결과를 바탕으로 쓴 요약입니다{r.insufficientReviews ? ' · 리뷰가 적어 줄거리 위주로 작성' : ''}.
           </p>
         </div>
       )}
@@ -166,16 +239,22 @@ function ReviewSection({ r }: { r: ReviewSummary }) {
   )
 }
 
+const AWARD_PREVIEW = 6
+
 function AwardSection({ awards }: { awards: Award[] }) {
+  const [all, setAll] = useState(false)
   const major = awards.filter((a) => a.ceremony)
   const others = awards.filter((a) => !a.ceremony)
-  const byCeremony = new Map<string, Award[]>()
-  major.forEach((a) => byCeremony.set(a.ceremony!, [...(byCeremony.get(a.ceremony!) ?? []), a]))
   const wins = awards.filter((a) => a.result === 'WON').length
+  // 접힌 상태에서는 주요 시상식의 앞쪽 몇 줄만 (수상이 먼저 정렬돼 있다)
+  const shown = all ? major : major.slice(0, AWARD_PREVIEW)
+  const byCeremony = new Map<string, Award[]>()
+  shown.forEach((a) => byCeremony.set(a.ceremony!, [...(byCeremony.get(a.ceremony!) ?? []), a]))
+  const showOthers = all || major.length === 0
+  const hidden = major.length - shown.length + (showOthers ? 0 : others.length)
   return (
     <section>
-      <h2>수상 · 후보</h2>
-      <p className="muted small">수상 {wins}건 · 후보 {awards.length - wins}건 (위키데이터 기준)</p>
+      <h2>수상 · 후보 <span className="muted small">수상 {wins} · 후보 {awards.length - wins} (위키데이터)</span></h2>
       {byCeremony.size > 0 && (
         <ul className="awards">
           {[...byCeremony].map(([ceremony, list]) => (
@@ -186,11 +265,13 @@ function AwardSection({ awards }: { awards: Award[] }) {
           ))}
         </ul>
       )}
-      {others.length > 0 && (
-        <details className="more-awards" open={byCeremony.size === 0}>
-          <summary>그 밖의 시상식 {others.length}건</summary>
-          <ul className="awards"><li><span /><ul>{others.map((a, i) => <AwardLine key={i} a={a} />)}</ul></li></ul>
-        </details>
+      {showOthers && others.length > 0 && (
+        <ul className="awards"><li><span className="ceremony">그 밖의 시상식</span><ul>{others.map((a, i) => <AwardLine key={i} a={a} />)}</ul></li></ul>
+      )}
+      {(hidden > 0 || all) && (
+        <button className="link-button" onClick={() => setAll((v) => !v)}>
+          {all ? '접기' : `${hidden}건 더 보기`}
+        </button>
       )}
     </section>
   )

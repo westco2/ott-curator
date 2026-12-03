@@ -126,6 +126,8 @@ export interface Season {
 
 export const TMDB_IMAGE = 'https://image.tmdb.org/t/p'
 
+export type Featured = { title: TitleCard; backdropPath: string; overview: string; oneLiner: string | null; label: string }
+
 export type Reaction = 'LIKE' | 'DISLIKE'
 export type ReactedCard = { title: TitleCard; reaction: Reaction }
 export type ChatMessage = { role: 'user' | 'assistant'; content: string }
@@ -169,6 +171,8 @@ export const api = {
   title: (id: number) => get<TitleView>(`/api/titles/${id}`),
   seasons: (id: number) => get<Season[]>(`/api/titles/${id}/seasons`),
   genres: () => get<Genre[]>('/api/genres'),
+  featured: () => get<Featured[]>('/api/featured'),
+  similar: (id: number) => get<TitleCard[]>(`/api/titles/${id}/similar`),
   reactions: () => get<ReactedCard[]>('/api/reactions'),
   react: (id: number, reaction: Reaction | null) =>
     reaction ? send<void>('PUT', `/api/titles/${id}/reaction`, { reaction }) : send<void>('DELETE', `/api/titles/${id}/reaction`),

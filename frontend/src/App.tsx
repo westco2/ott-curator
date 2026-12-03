@@ -1,5 +1,6 @@
 import { NavLink, Outlet, Route, Routes, Link, useLocation } from 'react-router'
 import { useEffect } from 'react'
+import { Clapperboard } from 'lucide-react'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { SearchBar } from './components/SearchBar'
 import { BrowsePage } from './pages/BrowsePage'
@@ -33,7 +34,7 @@ function Layout() {
     <>
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to="/" className="logo">OTT Curator</Link>
+          <Link to="/" className="logo" aria-label="OTT Curator 홈"><Clapperboard size={22} aria-hidden /><span>OTT Curator</span></Link>
           <nav className="nav">
             <NavLink to="/" end>홈</NavLink>
             <NavLink to="/browse">둘러보기</NavLink>
@@ -48,8 +49,11 @@ function Layout() {
         </ErrorBoundary>
       </main>
       <footer className="footer muted">
-        This product uses the TMDB API but is not endorsed or certified by TMDB. · Watch provider data by JustWatch.
-        · Ratings courtesy of IMDb (non-commercial use). · Awards data from Wikidata (CC0). · Netflix Top 10 from top10.netflix.com.
+        <p><strong>OTT Curator</strong> · 개인 비상업 프로젝트</p>
+        <p>
+          This product uses the TMDB API but is not endorsed or certified by TMDB. · Watch provider data by JustWatch.
+          · Ratings courtesy of IMDb (non-commercial use). · Awards data from Wikidata (CC0). · Netflix Top 10 from top10.netflix.com.
+        </p>
       </footer>
     </>
   )

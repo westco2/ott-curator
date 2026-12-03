@@ -27,6 +27,8 @@ class CatalogQueriesIntegrationTest {
     @Autowired
     TitleDetailQuery details;
     @Autowired
+    ShowcaseQuery showcase;
+    @Autowired
     JdbcTemplate jdbc;
 
     long squidGame;
@@ -118,6 +120,22 @@ class CatalogQueriesIntegrationTest {
         assertThat(details.find(parasite).orElseThrow().awards())
                 .extracting(a -> a.result() + " " + (a.nameKo() != null ? a.nameKo() : a.nameEn()))
                 .containsExactly("WON 아카데미 작품상", "NOMINATED 아카데미 미술상", "WON 황금종려상", "WON Gilde Film Price");
+    }
+
+    @Test
+    void 비슷한_작품은_같은_종류에서_태그가_겹치는_순서() {
+        long parasite = jdbc.queryForObject("select id from title where tmdb_id = 3", Long.class);
+        List<Long> movies = jdbc.queryForList("select id from title where tmdb_id >= 100 order by tmdb_id", Long.class);
+        jdbc.update("insert into tag (code, name_ko, category, active) values ('t1', '태그1', 'THEME', true), ('t2', '태그2', 'THEME', true) on conflict (code) do nothing");
+        long t1 = jdbc.queryForObject("select id from tag where code = 't1'", Long.class);
+        long t2 = jdbc.queryForObject("select id from tag where code = 't2'", Long.class);
+        jdbc.update("insert into title_tag (title_id, tag_id, source) values (?, ?, 'T'), (?, ?, 'T'), (?, ?, 'T'), (?, ?, 'T'), (?, ?, 'T')",
+                parasite, t1, parasite, t2, movies.get(0), t1, movies.get(1), t1, movies.get(1), t2);
+        jdbc.update("insert into title_tag (title_id, tag_id, source) values (?, ?, 'T')", squidGame, t1);   // 드라마는 빠진다
+        for (long id : List.of(movies.get(0), movies.get(1), squidGame)) {
+            jdbc.update("insert into rating_raw (title_id, source, score, vote_count) values (?, 'TMDB', 7, 100)", id);
+        }
+        assertThat(showcase.similar(parasite, 10)).extracting(TitleCard::id).containsExactly(movies.get(1), movies.get(0));
     }
 
     private long title(String type, int tmdbId, String titleKo, String original, String released, double popularity) {
