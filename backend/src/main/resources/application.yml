@@ -106,7 +106,7 @@ ott:
     review-cron: "0 30 6 * * *"     # 새 리뷰 분석 → 집계
     summary-cron: "0 0 8 * * *"     # 한줄평 (한 번에 summary-max-per-run개까지)
     embed-cron: "0 0 9 * * *"       # 작품 임베딩 (바뀐 작품만, 한줄평 뒤)
-    netflix-cron: "0 0 7 * * WED"   # 넷플릭스 공식 주간 TOP 10 (화요일 공개)
+    netflix-cron: "0 0 7 * * *"     # 넷플릭스 공식 주간 TOP 10 (화요일 공개). 매일 돌려서 새로 수집된 작품을 바로 연결
     awards-cron: "0 0 3 * * SUN"    # 위키데이터 수상 기록 (CC0)
 
 management:

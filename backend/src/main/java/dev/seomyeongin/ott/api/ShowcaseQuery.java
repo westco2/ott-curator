@@ -43,7 +43,8 @@ public class ShowcaseQuery {
                 select m.title_id, n.category, n.rank
                 from netflix_top10 n join netflix_title_map m using (category, show_title)
                 join title t on t.id = m.title_id
-                where n.week = (select max(week) from netflix_top10) and n.rank <= 2 and m.title_id is not null
+                where n.country = 'KR' and n.week = (select max(week) from netflix_top10 where country = 'KR')
+                  and n.rank <= 2 and m.title_id is not null
                   and """ + " " + BASE + """
 
                 order by n.rank, n.category desc

@@ -90,6 +90,41 @@ class CatalogQueriesIntegrationTest {
         HomeRows.Row fresh = rows.stream().filter(r -> r.key().equals("new-movies")).findFirst().orElseThrow();
         assertThat(names(fresh.items())).hasSize(6).doesNotContain("기생충");   // 공개일 기준 최근 90일
         assertThat(rows).noneMatch(r -> r.key().equals("hidden-gems"));       // 5편 미만인 줄은 뺀다
+        assertThat(rows).noneMatch(r -> r.key().startsWith("netflix-top10-us")); // 미국 순위가 없으면 줄도 없다
+    }
+
+    @Test
+    void 미국_TOP10은_한국에서_볼_수_있는_작품만_시즌을_합쳐_새로_나온_줄_뒤에() {
+        java.time.LocalDate week = java.time.LocalDate.of(2026, 11, 29);
+        List<Long> movies = jdbc.queryForList("select id from title where tmdb_id >= 100 order by tmdb_id", Long.class);
+        for (int i = 0; i < movies.size(); i++) {
+            jdbc.update("insert into netflix_title_map (category, show_title, tmdb_id, title_id) values ('FILMS', ?, ?, ?)",
+                    "New Movie " + i, 100 + i, movies.get(i));
+            jdbc.update("insert into netflix_top10 (country, week, category, rank, show_title) values ('KR', ?, 'FILMS', ?, ?)",
+                    week, i + 1, "New Movie " + i);
+        }
+        // 미국: 1위는 한국에 없는 작품(연결 안 됨), 2~6위는 카탈로그 작품, 7위는 2위 작품의 다른 시즌(같은 제목)
+        jdbc.update("insert into netflix_top10 (country, week, category, rank, show_title) values ('US', ?, 'FILMS', 1, 'US Only')", week);
+        for (int i = 0; i < 5; i++) {
+            jdbc.update("insert into netflix_top10 (country, week, category, rank, show_title) values ('US', ?, 'FILMS', ?, ?)",
+                    week, i + 2, "New Movie " + (5 - i));
+        }
+        jdbc.update("insert into netflix_top10 (country, week, category, rank, show_title, season_title) values ('US', ?, 'FILMS', 7, 'New Movie 5', 'S1')", week);
+
+        home.evict();
+        List<HomeRows.Row> rows = home.rows();
+        List<String> keys = rows.stream().map(HomeRows.Row::key).toList();
+        HomeRows.Row us = rows.stream().filter(r -> r.key().equals("netflix-top10-us-films")).findFirst().orElseThrow();
+        assertThat(us.title()).isEqualTo("미국 넷플릭스 영화 TOP 10");
+        assertThat(us.ranks()).containsExactly(2, 3, 4, 5, 6);                 // 1위(한국에 없음) 빠지고, 7위 시즌은 2위로 합쳐짐
+        assertThat(names(us.items()).getFirst()).isEqualTo("새 영화 5");
+        assertThat(keys.indexOf("netflix-top10-films")).isLessThan(keys.indexOf("new-movies"));
+        assertThat(keys.indexOf("new-movies")).isLessThan(keys.indexOf("netflix-top10-us-films"));
+        HomeRows.Row kr = rows.stream().filter(r -> r.key().equals("netflix-top10-films")).findFirst().orElseThrow();
+        assertThat(kr.ranks()).containsExactly(1, 2, 3, 4, 5, 6);              // 한국 줄은 미국 순위와 섞이지 않는다
+        assertThat(showcase.featured(java.time.LocalDate.of(2026, 12, 3)))                // 대표 작품은 한국 1~2위만
+                .filteredOn(f -> f.label() != null && f.label().startsWith("넷플릭스"))
+                .extracting(f -> f.title().id()).doesNotContain(movies.get(5));
     }
 
     @Test

@@ -191,15 +191,16 @@ public class HomeRows {
     }
 
     /**
-     * 넷플릭스 TOP 10 → 새로 나온 작품 줄 → 주제 줄 DAILY_THEMES개 (날짜를 씨앗으로 섞어 매일 구성 · 순서가 바뀐다).
+     * 넷플릭스 한국 TOP 10 → 새로 나온 작품 줄 → 넷플릭스 미국 TOP 10 → 주제 줄 DAILY_THEMES개 (날짜를 씨앗으로 섞어 매일 구성 · 순서가 바뀐다).
      * 주제 줄 안의 작품도 상위 ROW_POOL개 중 ROW_SIZE개를 날짜별로 골라, 원래 순서(평점순 등)를 유지한 채 보여 준다.
      */
     private List<Row> build(LocalDate today) {
-        List<Row> rows = new ArrayList<>(netflixTop10());
+        List<Row> rows = new ArrayList<>(netflixTop10("KR"));
         long seed = today.toEpochDay();
         for (Def d : FIXED) {
             addRow(rows, d, ROW_SIZE, seed);
         }
+        rows.addAll(netflixTop10("US"));
         List<Def> themes = new ArrayList<>(THEMES);
         java.util.Collections.shuffle(themes, new java.util.Random(seed * 31 + 7));
         for (Def d : themes) {
@@ -242,9 +243,15 @@ public class HomeRows {
         return chosen.stream().map(items::get).toList();
     }
 
-    /** 넷플릭스 공식 한국 주간 TOP 10 (시리즈 · 영화). 가장 최근 주 기준. */
-    private List<Row> netflixTop10() {
-        LocalDate week = jdbc.sql("select max(week) from netflix_top10").query(LocalDate.class).optional().orElse(null);
+    /**
+     * 넷플릭스 공식 나라별 주간 TOP 10 (시리즈 · 영화). 그 나라의 가장 최근 주 기준.
+     * 우리 카탈로그(국내 OTT)에 없는 작품은 빠진다 — 미국 순위에는 한국에서 못 보는 작품이 섞여 있다.
+     * 같은 작품의 여러 시즌이 함께 오르면(시즌 1 · 2) 높은 순위 하나로 합친다.
+     */
+    private List<Row> netflixTop10(String country) {
+        boolean korea = country.equals("KR");
+        LocalDate week = jdbc.sql("select max(week) from netflix_top10 where country = ?").param(country)
+                .query(LocalDate.class).optional().orElse(null);
         if (week == null) {
             return List.of();
         }
@@ -254,15 +261,17 @@ public class HomeRows {
             Map<Long, Integer> rankById = new HashMap<>();
             jdbc.sql("""
                     select m.title_id, min(n.rank) from netflix_top10 n join netflix_title_map m using (category, show_title)
-                    where n.week = ? and n.category = ? and m.title_id is not null group by m.title_id
-                    """).params(week, c[0]).query((rs, i) -> rankById.put(rs.getLong(1), rs.getInt(2))).list();
+                    where n.country = ? and n.week = ? and n.category = ? and m.title_id is not null group by m.title_id
+                    """).params(country, week, c[0]).query((rs, i) -> rankById.put(rs.getLong(1), rs.getInt(2))).list();
             if (rankById.size() < MIN_ITEMS) {
                 continue;
             }
             List<TitleCard> items = titles.cards("t.id in (:ids)", "t.id", Map.of("ids", rankById.keySet()), 10, 0)
                     .stream().sorted(java.util.Comparator.comparing(t -> rankById.get(t.id()))).toList();
-            rows.add(new Row("netflix-top10-" + c[0].toLowerCase(), "넷플릭스 " + c[1] + " TOP 10",
-                    "넷플릭스 공식 한국 주간 순위 · " + period, Kind.TOP10, items,
+            rows.add(new Row("netflix-top10-" + (korea ? "" : "us-") + c[0].toLowerCase(),
+                    (korea ? "넷플릭스 " : "미국 넷플릭스 ") + c[1] + " TOP 10",
+                    korea ? "넷플릭스 공식 한국 주간 순위 · " + period : "넷플릭스 공식 미국 주간 순위 · 한국에서 볼 수 있는 작품만 · " + period,
+                    Kind.TOP10, items,
                     items.stream().map(t -> rankById.get(t.id())).toList()));
         }
         return rows;
