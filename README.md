@@ -130,7 +130,8 @@ npm install && npm run dev                  # http://localhost:5175
 
 - 백엔드를 launchd(로그인하면 자동 시작 · 죽으면 다시 시작)로 `127.0.0.1:8097`에 띄우고, 화면 빌드도 같은 주소에서 제공한다(`OTT_WEB_DIST`).
 - 빌드한 jar와 화면은 `~/Library/Application Support/ott-curator`로 복사해서 돌린다 → 개발 중 다시 빌드해도 운영 화면은 그대로.
-- 바깥 주소는 `tailscale serve`(HTTP 8097) → Tailscale에 로그인한 기기에서 `http://mini-macmini:8097`. 서버 자체는 127.0.0.1에만 열린다.
+- 바깥 주소는 `tailscale serve` → Tailscale에 로그인한 기기에서 `https://mini-macmini.tail3e34a3.ts.net`(HTTPS, Tailscale이 인증서 자동 발급 · 갱신)
+  또는 `http://mini-macmini:8097`. 서버 자체는 127.0.0.1에만 열린다. 안드로이드 Chrome은 HTTPS 주소에서만 앱으로 설치된다.
 - `.env`는 서버가 뜰 때 `scripts/macos/run.sh`가 읽는다 (plist에 비밀 값을 넣지 않음). 상시 운영에서는 매일 자동 수집이 기본으로 켜진다.
 - DB 컨테이너는 `restart: unless-stopped` → Docker가 뜨면 함께 뜬다.
 - 로그: `~/Library/Logs/ott-curator/api.log` · 다시 시작: `launchctl kickstart -k gui/$(id -u)/dev.seomyeongin.ott-curator`

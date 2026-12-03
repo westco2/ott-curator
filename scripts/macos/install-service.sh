@@ -5,7 +5,8 @@
 #
 # - 백엔드: launchd LaunchAgent(내 계정) → 127.0.0.1:8097. 화면(frontend/dist)도 같은 주소에서 제공
 # - 빌드한 jar와 화면은 ~/Library/Application Support/ott-curator로 복사해서 돌린다 (개발용 빌드와 분리)
-# - 바깥 주소: `tailscale serve` (HTTP 8097) → Tailscale에 로그인한 기기만. 80은 my-home-control이 쓰고 있다
+# - 바깥 주소: `tailscale serve` (HTTPS 443 + HTTP 8097) → Tailscale에 로그인한 기기만. 80은 my-home-control이 쓰고 있다
+#   HTTPS는 Tailscale 관리 페이지(DNS → HTTPS Certificates)를 켜야 된다. 안드로이드 Chrome은 HTTPS여야 앱으로 설치된다
 # - DB: docker compose (restart: unless-stopped)
 # 주의: 다시 설치하면 서버가 재시작된다 → 돌고 있는 배치 잡(리뷰 분석 등)은 끊긴다 (관리 API로 이어서 실행)
 set -euo pipefail
@@ -80,9 +81,11 @@ done
   || { echo "서버가 뜨지 않았어요. 로그: $LOGDIR/api.log"; tail -20 $LOGDIR/api.log; exit 1; }
 curl -s http://127.0.0.1:$PORT/ | grep -q '<div id="root">' || { echo "화면이 제공되지 않아요 (OTT_WEB_DIST 확인)"; exit 1; }
 
-echo "6/6 tailscale serve (HTTP $TS_PORT → 127.0.0.1:$PORT)"
+echo "6/6 tailscale serve (HTTPS 443 · HTTP $TS_PORT → 127.0.0.1:$PORT)"
 tailscale serve --bg --http=$TS_PORT http://127.0.0.1:$PORT >/dev/null
+# 인증서를 켜지 않은 tailnet이면 HTTPS는 건너뛴다 (HTTP 주소는 그대로 쓸 수 있다)
+tailscale serve --bg --https=443 http://127.0.0.1:$PORT >/dev/null 2>&1 || echo "  HTTPS 건너뜀: Tailscale 관리 페이지에서 HTTPS Certificates를 켜야 한다"
 DNS=$(tailscale status --json | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
 echo
-echo "완료: http://${DNS%%.*}:$TS_PORT  (또는 http://$DNS:$TS_PORT, Tailscale을 켠 내 기기에서)"
+echo "완료: https://$DNS  (또는 http://${DNS%%.*}:$TS_PORT, Tailscale을 켠 내 기기에서)"
 echo "로그: $LOGDIR/api.log · 다시 시작: launchctl kickstart -k gui/$(id -u)/$LABEL"
