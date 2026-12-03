@@ -41,7 +41,7 @@ a { color: inherit; }
 .logo-mark { flex: none; position: relative; top: 2px; transition: transform .2s; }
 .logo:hover .logo-mark { transform: rotate(-6deg) scale(1.06); }
 .logo-text { font-family: 'Logo Black Han Sans', system-ui, sans-serif; font-size: 22px; font-weight: 400; letter-spacing: -0.02em; line-height: 1; padding-top: 2px; position: relative; top: 1px; }  /* 블랙한산스는 글자가 위쪽에 그려져서 메뉴 글자 중심에 맞춘다. 0.5px 같은 반 픽셀은 휴대폰에서 글자가 번져 보여서 정수로 */
-.logo-q { display: inline-block; color: var(--accent); transform: rotate(12deg) translateY(-1px); margin-left: 1px; }
+.logo-q { display: inline-block; color: var(--accent); transform: rotate(12deg) translateY(-1px); margin-left: 3px; }
 .logo:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
 .nav { display: flex; gap: 4px; }
 .nav a { text-decoration: none; color: var(--muted); font-size: 15px; padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
