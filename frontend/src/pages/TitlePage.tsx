@@ -8,6 +8,9 @@ import { ReactionButtons } from '../components/ReactionButtons'
 import { Row } from '../components/Row'
 import { ProviderLogo } from '../components/ProviderLogo'
 
+/** 넓은 화면만 원본 크기 배경 (w1280은 1600px로 늘리면 흐릿하다), 나머지는 가벼운 w1280 */
+const BACKDROP_SIZE = window.innerWidth * window.devicePixelRatio > 1400 ? 'original' : 'w1280'
+
 const ASPECT_KO: Record<string, string> = {
   ACTING: '연기', STORY: '이야기', DIRECTION: '연출', VISUALS: '영상미', MUSIC: '음악', ENDING: '결말',
 }
@@ -40,7 +43,10 @@ export function TitlePage() {
 
   return (
     <article className="title-page">
-      <header className="title-hero" style={t.backdropPath ? { backgroundImage: `url(${TMDB_IMAGE}/w1280${t.backdropPath})` } : undefined}>
+      <header className="title-hero">
+        {t.backdropPath && (
+          <div className="title-backdrop" aria-hidden style={{ backgroundImage: `url(${TMDB_IMAGE}/${BACKDROP_SIZE}${t.backdropPath})` }} />
+        )}
         <div className="title-hero-inner">
           {t.posterPath && <img className="title-poster" src={`${TMDB_IMAGE}/w342${t.posterPath}`} alt="" />}
           <div className="title-head">
