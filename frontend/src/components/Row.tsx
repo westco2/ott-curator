@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { TMDB_IMAGE, type HomeRow } from '../api/client'
 import { ChevronLeft, ChevronRight, Heart } from 'lucide-react'
-import { QualityBadge, topPercent } from './TitleCardView'
+import { QualityBadge } from './TitleCardView'
+import { ProviderLogo } from './ProviderLogo'
+import { useProviders } from './useProviders'
 
 const GAP = 12
 /** 카드 최소 너비: 좁은 화면에서는 작게 해서 한 화면에 3장 이상, 아주 넓은 화면에서는 조금 크게 */
@@ -44,6 +46,7 @@ export function Row({ row }: { row: HomeRow }) {
   const go = (next: number) => setStart(Math.max(0, Math.min(maxStart, next)))
   const offset = -current * step + (drag?.dx ?? 0)
   const top10 = row.kind === 'TOP10'
+  const { byId: providerById } = useProviders()
 
   /** 끌기가 끝났을 때: 움직인 거리만큼 여러 칸 이동하고 가장 가까운 카드에 멈춘다. 1/4칸만 움직여도 한 칸은 넘어간다 */
   const settle = (dx: number) => {
@@ -134,7 +137,7 @@ export function Row({ row }: { row: HomeRow }) {
                     draggable={false}
                   >
                     <span className="row-poster">
-                      {top10 && <span className="rank" aria-hidden>{rank}</span>}
+                      {top10 && <span className={`rank${rank >= 10 ? ' wide' : ''}`} aria-hidden>{rank}</span>}
                       {t.posterPath && (
                         <img src={`${TMDB_IMAGE}/w342${t.posterPath}`} alt="" loading="lazy" draggable={false} />
                       )}
@@ -143,10 +146,15 @@ export function Row({ row }: { row: HomeRow }) {
                           {t.tmdbScore != null && <span><b>TMDB</b> {t.tmdbScore.toFixed(1)}</span>}
                           {t.imdbScore != null && <span><b>IMDb</b> {t.imdbScore.toFixed(1)}</span>}
                         </span>
-                        {t.qualityPct != null && topPercent(t.qualityPct) <= 50 && (
-                          <span className="row-hover-quality">상위 {topPercent(t.qualityPct)}%</span>
-                        )}
                         {t.genres.length > 0 && <span className="row-hover-genres">{t.genres.slice(0, 3).join(' · ')}</span>}
+                        {t.providerIds.length > 0 && (
+                          <span className="row-hover-providers">
+                            {t.providerIds.slice(0, 4).map((id) => {
+                              const p = providerById.get(id)
+                              return p ? <ProviderLogo key={id} id={id} name={p.name} logoPath={p.logoPath} /> : null
+                            })}
+                          </span>
+                        )}
                       </span>
                     </span>
                     <span className="row-title">
