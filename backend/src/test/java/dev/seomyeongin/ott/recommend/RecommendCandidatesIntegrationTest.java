@@ -28,7 +28,7 @@ class RecommendCandidatesIntegrationTest {
 
     @BeforeEach
     void seed() {
-        jdbc.execute("truncate title, provider, person, user_reaction cascade");
+        jdbc.execute("truncate title, provider, person, user_reaction, user_subscription cascade");
         jdbc.update("insert into genre (code, name_ko, sort) values ('SCIFI', 'SF', 1), ('DRAMA', '드라마', 2) on conflict do nothing");
         interstellar = title(1, "인터스텔라", "SCIFI", 2014);
         sf1 = title(2, "마션", "SCIFI", 2015);
@@ -48,6 +48,14 @@ class RecommendCandidatesIntegrationTest {
         jdbc.update("insert into user_reaction (title_id, reaction) values (?, 'DISLIKE'), (?, 'LIKE')", sf1, sf2);
         assertThat(service.candidates(criteria(List.of("SCIFI"), List.of()), List.of(sf3)))
                 .containsExactly(interstellar);
+    }
+
+    @Test
+    void OTT를_말하지_않으면_구독_OTT_안에서만() {
+        jdbc.update("insert into provider (id, name, display_priority, enabled) values (8, 'Netflix', 1, true)");
+        jdbc.update("insert into title_provider (title_id, provider_id, monetization) values (?, 8, 'FLATRATE')", sf2);
+        jdbc.update("insert into user_subscription (provider_id) values (8)");
+        assertThat(service.candidates(criteria(List.of("SCIFI"), List.of()), List.of())).containsExactly(sf2);
     }
 
     @Test

@@ -49,6 +49,10 @@ export interface HomeRow {
   items: TitleCard[]
   /** TOP10 줄의 실제 순위 (items와 같은 순서) */
   ranks: number[] | null
+  /** 개인 줄: 카드마다 이유 한 줄 (예: "♥ 기생충 · 블랙코미디") */
+  reasons?: (string | null)[] | null
+  /** 이유 앞 아이콘: heart = 좋아요한 작품 때문 */
+  reasonIcon?: 'heart' | null
 }
 
 export interface Rating {
@@ -104,6 +108,8 @@ export interface TitleView {
   reviews: ReviewSummary | null
   awards: Award[]
   reaction: Reaction | null
+  inWatchlist: boolean
+  watchedAt: string | null
 }
 
 export interface Award {
@@ -166,7 +172,21 @@ async function get<T>(path: string): Promise<T> {
   return res.json() as Promise<T>
 }
 
+export type PersonalRows = { coldStart: boolean; likeCount: number; minLikes: number; rows: HomeRow[] }
+export type LibraryItem = { title: TitleCard; inWatchlist: boolean; watchedAt: string | null; reaction: Reaction | null; at: string }
+export type Library = { watchlist: LibraryItem[]; watched: LibraryItem[]; liked: LibraryItem[]; disliked: LibraryItem[] }
+export type SemanticHit = { title: TitleCard; similarity: number }
+
 export const api = {
+  subscriptions: () => get<number[]>('/api/me/subscriptions'),
+  setSubscriptions: (providerIds: number[]) => send<number[]>('PUT', '/api/me/subscriptions', { providerIds }),
+  watchlist: (id: number, on: boolean) => send<void>(on ? 'PUT' : 'DELETE', `/api/titles/${id}/watchlist`),
+  watched: (id: number, on: boolean) => send<void>(on ? 'PUT' : 'DELETE', `/api/titles/${id}/watched`),
+  library: () => get<Library>('/api/me/library'),
+  personalRows: () => get<PersonalRows>('/api/me/rows'),
+  starter: () => get<TitleCard[]>('/api/me/starter'),
+  semantic: (q: string, mine: boolean, limit = 36) =>
+    get<SemanticHit[]>(`/api/search/semantic?${new URLSearchParams({ q, mine: String(mine), limit: String(limit) })}`),
   providers: () => get<Provider[]>('/api/providers'),
   home: (offset: number, limit = 6) => get<HomePage>(`/api/home?offset=${offset}&limit=${limit}`),
   search: (q: string, limit = 40) => get<TitleCard[]>(`/api/search?${new URLSearchParams({ q, limit: String(limit) })}`),

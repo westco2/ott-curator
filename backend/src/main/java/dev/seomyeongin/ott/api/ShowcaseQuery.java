@@ -96,12 +96,17 @@ public class ShowcaseQuery {
     }
 
     /**
-     * 비슷한 작품: 같은 감독 · 작가(3) + 겹치는 태그(2) + 겹치는 장르(1) + 품질점수(3). 같은 종류(영화/드라마) 안에서,
-     * 관심 없음 표시한 작품과 표가 너무 적은 작품은 뺀다.
+     * 비슷한 작품: 같은 감독 · 작가(3) + 겹치는 태그(2) + 겹치는 장르(1) + 품질점수(3) + 줄거리 · 분위기 임베딩 유사도(12).
+     * 같은 종류(영화/드라마) 안에서, 관심 없음 표시한 작품과 표가 너무 적은 작품은 뺀다.
+     * 후보는 태그나 감독 · 작가가 겹치거나, 임베딩이 아주 가까운 작품 (임베딩이 아직 없으면 예전처럼 태그 · 감독만).
      */
+    static final double EMBED_GATE = 0.72;
+
     public List<TitleCard> similar(long id, int limit) {
         List<Long> ids = jdbc.sql("""
                 select t.id from title t left join title_quality q on q.title_id = t.id
+                left join title_embedding e on e.title_id = t.id
+                left join title_embedding src on src.title_id = :id
                 where t.id <> :id and t.type = (select type from title where id = :id)
                   and t.detail_fetched_at is not null and t.poster_path is not null
                   and not exists (select 1 from user_reaction ur where ur.title_id = t.id and ur.reaction = 'DISLIKE')
@@ -109,7 +114,8 @@ public class ShowcaseQuery {
                   and (exists (select 1 from title_tag tt where tt.title_id = t.id
                                and tt.tag_id in (select tag_id from title_tag where title_id = :id))
                        or exists (select 1 from title_credit tc where tc.title_id = t.id and tc.role <> 'CAST'
-                               and tc.person_id in (select person_id from title_credit where title_id = :id and role <> 'CAST')))
+                               and tc.person_id in (select person_id from title_credit where title_id = :id and role <> 'CAST'))
+                       or 1 - (e.embedding <=> src.embedding) >= :embedGate)
                 order by
                     3 * (select count(*) from title_credit tc where tc.title_id = t.id and tc.role <> 'CAST'
                          and tc.person_id in (select person_id from title_credit where title_id = :id and role <> 'CAST'))
@@ -117,10 +123,11 @@ public class ShowcaseQuery {
                          and tt.tag_id in (select tag_id from title_tag where title_id = :id))
                   + (select count(*) from title_genre g where g.title_id = t.id
                          and g.genre_code in (select genre_code from title_genre where title_id = :id))
-                  + 3 * coalesce(q.combined_pct, 0.3) desc,
+                  + 3 * coalesce(q.combined_pct, 0.3)
+                  + 12 * coalesce(1 - (e.embedding <=> src.embedding), 0.5) desc,
                     t.tmdb_popularity desc nulls last, t.id
                 limit :limit
-                """).param("id", id).param("limit", limit).query(Long.class).list();
+                """).param("id", id).param("limit", limit).param("embedGate", EMBED_GATE).query(Long.class).list();
         if (ids.isEmpty()) {
             return List.of();
         }

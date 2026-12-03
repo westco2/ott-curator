@@ -47,6 +47,12 @@ public class CollectScheduler {
         run(TitleSummaryJobConfig.JOB_NAME);
     }
 
+    /** 새 작품 · 바뀐 줄거리 · 새 한줄평만 다시 임베딩 (뜻으로 찾기 · 취향 추천) */
+    @Scheduled(cron = "${ott.schedule.embed-cron:0 0 9 * * *}")
+    void embeddings() {
+        run(TitleEmbedJobConfig.JOB_NAME);
+    }
+
     /** 넷플릭스는 매주 화요일(미국 시간)에 지난주 TOP 10을 올린다 */
     @Scheduled(cron = "${ott.schedule.netflix-cron:0 0 7 * * WED}")
     void netflixTop10() {

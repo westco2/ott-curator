@@ -3,11 +3,12 @@ import { useEffect, useRef } from 'react'
 import { api } from '../api/client'
 import { Hero } from '../components/Hero'
 import { Row } from '../components/Row'
+import { PersonalRows } from '../components/PersonalRows'
 
 const PAGE = 6
 
 /**
- * 홈: 대표 작품 + 가로 줄들. 줄은 6개씩 받아 오고, 맨 아래에 가까워지면 다음 6개를 이어서 불러온다.
+ * 홈: 대표 작품 + 개인 줄(보고 싶어요 · 나를 위한 추천 …) + 가로 줄들. 줄은 6개씩 받아 오고, 맨 아래에 가까워지면 다음 6개를 이어서 불러온다.
  * 화면 밖 줄은 CSS content-visibility로 그리기를 미뤄 줄이 많아도 스크롤이 무겁지 않다.
  */
 export function HomePage() {
@@ -41,6 +42,7 @@ export function HomePage() {
   return (
     <div className="rows">
       <Hero />
+      <PersonalRows />
       {rows.map((row) => (
         <Row key={row.key} row={row} />
       ))}

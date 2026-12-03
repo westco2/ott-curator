@@ -4,7 +4,7 @@ import { useParams } from 'react-router'
 import { api, TMDB_IMAGE, type Award, type ReviewSummary, type TitleView } from '../api/client'
 import { QualityBadge } from '../components/TitleCardView'
 import { SeasonChart } from '../components/SeasonChart'
-import { ReactionButtons } from '../components/ReactionButtons'
+import { ReactionButtons, WatchButtons } from '../components/ReactionButtons'
 import { Row } from '../components/Row'
 import { ProviderLogo } from '../components/ProviderLogo'
 
@@ -55,7 +55,10 @@ export function TitlePage() {
             <p className="muted">{meta.join(' · ')}</p>
             <p className="genres">{t.genres.map((g) => <span key={g} className="pill">{g}</span>)}</p>
             {t.reviews?.oneLiner && <p className="one-liner">“{t.reviews.oneLiner}”</p>}
-            <ReactionButtons id={t.id} reaction={t.reaction} />
+            <div className="title-actions">
+              <WatchButtons id={t.id} inWatchlist={t.inWatchlist} watchedAt={t.watchedAt} />
+              <ReactionButtons id={t.id} reaction={t.reaction} />
+            </div>
           </div>
         </div>
       </header>

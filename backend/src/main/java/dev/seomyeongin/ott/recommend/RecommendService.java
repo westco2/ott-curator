@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import dev.seomyeongin.ott.api.TitleQueryRepository;
 import dev.seomyeongin.ott.api.TitleQueryRepository.TitleCard;
+import dev.seomyeongin.ott.me.Subscriptions;
 import dev.seomyeongin.ott.review.LlmRequest;
 import dev.seomyeongin.ott.review.OllamaLlm;
 
@@ -48,9 +49,11 @@ public class RecommendService {
     private final TitleQueryRepository titles;
     private final OllamaLlm llm;
     private final String model;
+    private final Subscriptions subscriptions;
 
-    public RecommendService(JdbcClient jdbc, TitleQueryRepository titles, OllamaLlm llm,
+    public RecommendService(JdbcClient jdbc, TitleQueryRepository titles, OllamaLlm llm, Subscriptions subscriptions,
             @Value("${ott.llm.chat-model:gemma4:26b}") String model) {
+        this.subscriptions = subscriptions;
         this.jdbc = jdbc;
         this.titles = titles;
         this.llm = llm;
@@ -103,7 +106,7 @@ public class RecommendService {
 
     /**
      * 후보 점수 = 장르 2 + 태그 3 + 줄거리 낱말 2 + 비슷한 작품과 겹침 1.5 + ❤️ 작품과 겹치는 태그 0.5(최대 4) + 품질점수 4.
-     * 이미 ❤️/🚫 표시했거나 방금 보여준 작품, 표가 너무 적은 작품은 뺀다.
+     * OTT를 말하지 않았으면 구독 OTT 안에서. 이미 ❤️/🚫 표시했거나 방금 보여준 작품, 표가 너무 적은 작품은 뺀다.
      * 장르를 말했으면 그 장르가 하나는 있어야 하고, 무엇이든 조건을 말했으면 하나는 맞아야 한다.
      */
     List<Long> candidates(RecommendCriteria c, List<Long> shownIds) {
@@ -119,6 +122,8 @@ public class RecommendService {
         if (!c.providers().isEmpty()) {
             where.add("exists (select 1 from title_provider tp where tp.title_id = t.id and tp.provider_id in (:providers))");
             p.put("providers", c.providers());
+        } else {
+            where.add(subscriptions.sqlFilter("t"));   // OTT를 말하지 않았으면 내 구독 OTT 안에서 (구독 설정이 없으면 전체)
         }
         if (c.yearFrom() > 1900) {
             where.add("t.release_date >= make_date(:yearFrom, 1, 1)");

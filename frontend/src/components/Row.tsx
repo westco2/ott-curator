@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { TMDB_IMAGE, type HomeRow } from '../api/client'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Heart } from 'lucide-react'
 import { QualityBadge, topPercent } from './TitleCardView'
 
 const GAP = 12
@@ -153,10 +153,19 @@ export function Row({ row }: { row: HomeRow }) {
                       {top10 && <span className="sr-only">{rank}위 </span>}
                       {t.titleKo ?? t.originalTitle}
                     </span>
-                    <span className="row-meta muted">
-                      {t.releaseDate?.slice(0, 4)}
-                      <QualityBadge pct={t.qualityPct} prefix=" · " />
-                    </span>
+                    {row.reasons?.[i] ? (
+                      <span className="row-reason" title={row.reasons[i] ?? undefined}>
+                        {row.reasonIcon === 'heart' && (
+                          <><Heart className="reason-icon" size={11} fill="currentColor" aria-hidden /><span className="sr-only">좋아요한 </span></>
+                        )}
+                        {row.reasons[i]}
+                      </span>
+                    ) : (
+                      <span className="row-meta muted">
+                        {t.releaseDate?.slice(0, 4)}
+                        <QualityBadge pct={t.qualityPct} prefix=" · " />
+                      </span>
+                    )}
                   </Link>
                 </li>
               )

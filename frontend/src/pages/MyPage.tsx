@@ -1,0 +1,86 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Ban, Bookmark, Check, Heart } from 'lucide-react'
+import { useState } from 'react'
+import { api, type LibraryItem } from '../api/client'
+import { ProviderLogo } from '../components/ProviderLogo'
+import { TitleCardView } from '../components/TitleCardView'
+import { useProviders } from '../components/useProviders'
+
+type Tab = 'watchlist' | 'watched' | 'liked' | 'disliked'
+const TABS: { key: Tab; label: string; icon: typeof Heart; empty: string }[] = [
+  { key: 'watchlist', label: '보고 싶어요', icon: Bookmark, empty: '작품 상세에서 "보고 싶어요"를 누르면 여기에 모여요.' },
+  { key: 'watched', label: '봤어요', icon: Check, empty: '본 작품을 표시하면 "나를 위한 추천"에서 빠지고, 좋아요도 했으면 "다시 볼까요?" 줄에 나와요.' },
+  { key: 'liked', label: '좋아요', icon: Heart, empty: '좋아요를 누른 작품과 비슷한 작품을 추천해요.' },
+  { key: 'disliked', label: '관심 없음', icon: Ban, empty: '관심 없음으로 표시한 작품과 아주 비슷한 작품은 추천에서 내려가요.' },
+]
+
+/** 내 목록: 구독 OTT 설정 + 보고 싶어요 · 봤어요 · 좋아요 · 관심 없음 */
+export function MyPage() {
+  const library = useQuery({ queryKey: ['library'], queryFn: api.library })
+  const [tab, setTab] = useState<Tab>('watchlist')
+  const { byId } = useProviders()
+  const items: LibraryItem[] = library.data?.[tab] ?? []
+  return (
+    <>
+      <div className="page-head">
+        <h1>내 목록</h1>
+      </div>
+      <SubscriptionPicker />
+      <div className="segmented my-tabs" role="tablist" aria-label="목록">
+        {TABS.map(({ key, label, icon: Icon }) => (
+          <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>
+            <Icon size={16} aria-hidden /> {label} <span className="muted">{library.data?.[key].length ?? ''}</span>
+          </button>
+        ))}
+      </div>
+      {library.isError && <p className="notice">목록을 불러오지 못했습니다.</p>}
+      {library.isSuccess && items.length === 0 && <p className="notice">{TABS.find((t) => t.key === tab)!.empty}</p>}
+      <ul className="grid">
+        {items.map((item) => (
+          <TitleCardView key={item.title.id} title={item.title} providerById={byId}
+            note={tab === 'watchlist' && item.watchedAt ? '다시 보기' : tab === 'watched' && item.watchedAt ? `${item.watchedAt.slice(0, 10)} 봄` : undefined} />
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** 구독 OTT: 고르면 추천 · 채팅 추천 · 뜻으로 찾기가 이 OTT 작품만 보여준다. 아무것도 안 고르면 전체. */
+function SubscriptionPicker() {
+  const client = useQueryClient()
+  const { providers } = useProviders()
+  const subs = useQuery({ queryKey: ['subscriptions'], queryFn: api.subscriptions })
+  const save = useMutation({
+    mutationFn: api.setSubscriptions,
+    onSuccess: (ids) => {
+      client.setQueryData(['subscriptions'], ids)
+      client.invalidateQueries({ queryKey: ['me-rows'] })
+    },
+  })
+  const selected = new Set(save.isPending ? save.variables : subs.data ?? [])
+  const toggle = (id: number) => {
+    const next = new Set(selected)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    save.mutate([...next])
+  }
+  return (
+    <section className="subs" aria-labelledby="subs-title">
+      <h2 id="subs-title">구독 중인 OTT</h2>
+      <p className="muted small">
+        {selected.size === 0
+          ? '아직 고르지 않아 모든 OTT에서 추천해요. 구독 중인 OTT를 고르면 볼 수 있는 작품만 추천해요.'
+          : `${selected.size}곳에서 볼 수 있는 작품만 추천해요 (나를 위한 추천 · 채팅 추천 · 뜻으로 찾기).`}
+      </p>
+      <div className="filter-line" role="group" aria-label="구독 중인 OTT">
+        {providers.map((p) => (
+          <button key={p.id} className={`ott-chip${selected.has(p.id) ? ' active' : ''}`} aria-pressed={selected.has(p.id)}
+            aria-label={p.name} title={p.name} onClick={() => toggle(p.id)}>
+            {p.logoPath || p.id === 97 ? <ProviderLogo id={p.id} name={p.name} logoPath={p.logoPath} size="w92" decorative /> : p.name}
+          </button>
+        ))}
+      </div>
+      {save.isError && <p className="error-text">저장하지 못했어요</p>}
+    </section>
+  )
+}

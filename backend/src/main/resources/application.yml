@@ -66,6 +66,7 @@ ott:
     escalation: ollama
     escalation-model: qwen3.8:27b
     chat-model: gemma4:26b            # 채팅 추천 (조건 뽑기 · 고르기)
+    embedding-model: bge-m3           # 뜻으로 찾기 · 취향 추천 (다국어, 1024차원). 바꾸면 V8의 vector(1024)도 맞출 것
     escalation-threshold: 0.85         # 맛보기에서 gemma가 거의 0.9+ 확신 → 0.7은 1%만 걸려 상향
     summary-provider: auto             # auto | claude | ollama
     summary-claude-model: claude-sonnet-5-5
@@ -84,6 +85,7 @@ ott:
     normalize-cron: "0 0 6 * * *"   # 수집이 끝난 뒤 정규화
     review-cron: "0 30 6 * * *"     # 새 리뷰 분석 → 집계
     summary-cron: "0 0 8 * * *"     # 한줄평 (한 번에 summary-max-per-run개까지)
+    embed-cron: "0 0 9 * * *"       # 작품 임베딩 (바뀐 작품만, 한줄평 뒤)
     netflix-cron: "0 0 7 * * WED"   # 넷플릭스 공식 주간 TOP 10 (화요일 공개)
     awards-cron: "0 0 3 * * SUN"    # 위키데이터 수상 기록 (CC0)
 

@@ -3,7 +3,13 @@ import { TMDB_IMAGE, type Provider, type TitleCard } from '../api/client'
 import { ProviderLogo } from './ProviderLogo'
 
 /** 격자 · 검색 결과용 카드 */
-export function TitleCardView({ title, providerById, showType = true }: { title: TitleCard; providerById: Map<number, Provider>; showType?: boolean }) {
+export function TitleCardView({ title, providerById, showType = true, note }: {
+  title: TitleCard
+  providerById: Map<number, Provider>
+  showType?: boolean
+  /** 포스터 왼쪽 위 작은 표시 (예: "다시 보기", "2026-12-03 봄") */
+  note?: string
+}) {
   const year = title.releaseDate?.slice(0, 4)
   return (
     <li className="card">
@@ -15,6 +21,7 @@ export function TitleCardView({ title, providerById, showType = true }: { title:
             <span className="muted">포스터 없음</span>
           )}
           {showType && <span className="badge">{title.type === 'MOVIE' ? '영화' : '드라마'}</span>}
+          {note && <span className="badge note">{note}</span>}
         </div>
         <div className="body">
           <h2 title={title.originalTitle ?? undefined}>{title.titleKo ?? title.originalTitle}</h2>
