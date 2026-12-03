@@ -717,3 +717,17 @@ li:hover > .card-marks .card-mark, .card-marks:has(:focus-visible) .card-mark { 
 .person-head h1 { margin: 0 0 6px; font-size: 28px; }
 .person-photo { width: 96px; height: 96px; flex: none; border-radius: 50%; object-fit: cover; background: var(--border); }
 .badge.note { max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 알림: 화면 아래 가운데 작은 알약 하나. 쌓지 않고 바꾼다. 휴대폰은 아래 탭 위 */
+.toaster { position: fixed; left: 0; right: 0; bottom: 24px; z-index: 60; display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
+.toast { display: flex; align-items: center; gap: 14px; max-width: min(440px, 100%); padding: 10px 12px 10px 16px; border-radius: 999px;
+  font-size: 13.5px; color: #fff; background: rgb(28 28 32 / .94); box-shadow: 0 6px 24px rgb(0 0 0 / .28); pointer-events: auto;
+  animation: toast-in .18s ease-out; }
+.toast:not(:has(.toast-action)) { padding-right: 16px; }
+.toast.error { background: color-mix(in srgb, var(--neg) 88%, #000); }
+.toast-message { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toast-action { flex: none; border: 0; padding: 4px 8px; border-radius: 999px; font: inherit; font-weight: 700; color: #ffb4b4; background: none; cursor: pointer; }
+.toast-action:hover, .toast-action:focus-visible { background: rgb(255 255 255 / .1); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@media (max-width: 600px) { .toaster { bottom: calc(72px + env(safe-area-inset-bottom)); } }

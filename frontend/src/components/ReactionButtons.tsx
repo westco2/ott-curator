@@ -20,7 +20,6 @@ export function MarkButtons({ id, watchedAt }: { id: number; watchedAt: string |
       <button className={`reaction dislike${m.disliked ? ' on' : ''}`} aria-pressed={m.disliked} onClick={m.toggleDislike}>
         <Ban size={18} aria-hidden /> 관심 없음
       </button>
-      {m.failed && <span className="error-text">저장하지 못했어요</span>}
     </div>
   )
 }
@@ -30,7 +29,7 @@ export function MarkButtons({ id, watchedAt }: { id: number; watchedAt: string |
  * 카드 링크 바깥(형제)에 둔다 — 링크 안에 버튼을 넣으면 잘못된 HTML이 된다.
  */
 export function CardMarks({ id, name, focusable = true }: { id: number; name: string; focusable?: boolean }) {
-  const m = useMarkActions(id)
+  const m = useMarkActions(id, name)
   const tab = focusable ? 0 : -1
   return (
     <div className="card-marks" role="group" aria-label={`${name} 표시`}>

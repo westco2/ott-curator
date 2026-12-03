@@ -80,3 +80,42 @@ test('관심 없음 표시한 작품은 목록에서 빠지지 않고 흐리게'
   await expect(card).toHaveClass(/is-disliked/)
   await expect(page.locator('.row').nth(1).locator('.row-track > li').nth(1)).not.toHaveClass(/is-disliked/)
 })
+
+test('표시를 바꾸면 아래에 짧은 알림, 되돌리기를 누르면 원래대로', async ({ page, api }) => {
+  const server = markServer({ liked: [HOME_FIRST_TITLE], disliked: [], watched: [] })
+  await api(server.overrides)
+  await page.goto(`/title/${HOME_FIRST_TITLE}`)
+  const group = page.getByRole('group', { name: '내 표시' })
+  const toast = page.getByRole('status').locator('.toast')
+  await expect(group.getByRole('button', { name: '좋아요' })).toHaveAttribute('aria-pressed', 'true')
+
+  await group.getByRole('button', { name: '관심 없음' }).click()
+  await expect(toast).toContainText('관심 없음 · 추천에서 빼 드릴게요')
+  await expect.poll(() => server.marks.disliked).toEqual([HOME_FIRST_TITLE])
+
+  await group.getByRole('button', { name: '봤어요' }).click()
+  await expect(toast).toHaveCount(1)                                    // 쌓이지 않고 바뀐다
+  await expect(toast).toContainText('봤어요로 표시했어요')
+
+  await toast.getByRole('button', { name: '되돌리기' }).click()
+  await expect(toast).toHaveCount(0)
+  await expect(group.getByRole('button', { name: '봤어요' })).toHaveAttribute('aria-pressed', 'false')
+  // 관심 없음은 그대로 (되돌리기는 마지막 것만)
+  await expect.poll(() => server.marks).toEqual({ liked: [], disliked: [HOME_FIRST_TITLE], watched: [] })
+})
+
+test('저장에 실패하면 알림으로 알려 주고 화면은 되돌린다', async ({ page, api }) => {
+  const server = markServer()
+  await api({ ...server.overrides, '*': async (route: import('@playwright/test').Route) => {
+    if (/\/reaction$/.test(new URL(route.request().url()).pathname) && route.request().method() !== 'GET') {
+      await route.fulfill({ status: 500, json: {} })
+      return 'handled'
+    }
+    return undefined
+  } })
+  await page.goto(`/title/${HOME_FIRST_TITLE}`)
+  const group = page.getByRole('group', { name: '내 표시' })
+  await group.getByRole('button', { name: '좋아요' }).click()
+  await expect(page.getByRole('status').locator('.toast.error')).toContainText('저장하지 못했어요')
+  await expect(group.getByRole('button', { name: '좋아요' })).toHaveAttribute('aria-pressed', 'false')
+})
