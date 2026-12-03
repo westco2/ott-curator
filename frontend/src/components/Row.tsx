@@ -1,12 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { TMDB_IMAGE, type HomeRow } from '../api/client'
 import { ChevronLeft, ChevronRight, Heart } from 'lucide-react'
-import { QualityBadge } from './TitleCardView'
+import { QualityBadge, trustedScore } from './TitleCardView'
+import { CardMarks } from './ReactionButtons'
+import { useCanHover } from './useCanHover'
+import { useMarks } from './useMarks'
 import { ProviderLogo } from './ProviderLogo'
 import { useProviders } from './useProviders'
 
 const GAP = 12
+/** 작품이 적은 줄에서 카드가 커질 수 있는 한도 (최소 크기의 배수) */
+const MAX_GROW = 1.4
 /** (주소 기록 key, 줄 key) → 맨 왼쪽 카드 번호. 뒤로 가기로 같은 기록에 돌아오면 이어지고, 홈을 새로 누르면 새 기록이라 처음부터 */
 const rowPositions = new Map<string, number>()
 /** 마지막으로 잰 줄 너비 (모든 줄이 같은 너비) */
@@ -78,19 +83,24 @@ export function Row({ row }: { row: HomeRow }) {
   }, [])
 
   // 아주 넓은 화면에서 작품 수(TOP 10)보다 칸이 많으면 오른쪽이 비므로, 그때는 카드를 키워 줄을 채운다
-  const perPage = Math.max(2, Math.min(row.items.length, Math.floor((width + GAP) / (minCard(width) + GAP))))
-  const cardWidth = width > 0 ? (width - GAP * (perPage - 1)) / perPage : minCard(width)
+  // 작품이 화면 칸 수보다 적으면 폭을 채우도록 카드를 키우되(TOP10 9편 등), 최소 크기의 MAX_GROW배까지만.
+  // 그보다 적으면(1~2편뿐인 줄) 그 크기로 왼쪽부터 채운다 — 작품 수로만 나누면 카드가 화면만큼 커진다
+  const slots = Math.max(2, Math.floor((width + GAP) / (minCard(width) + GAP)))
+  const fewest = Math.min(slots, Math.ceil((width + GAP) / (minCard(width) * MAX_GROW + GAP)))
+  const columns = Math.max(fewest, Math.min(slots, row.items.length))
+  const perPage = Math.min(columns, row.items.length)
+  const cardWidth = width > 0 ? (width - GAP * (columns - 1)) / columns : minCard(width)
   const step = cardWidth + GAP
   const maxStart = Math.max(0, row.items.length - perPage)
   const current = Math.min(start, maxStart)
 
-  useEffect(() => {
-    if (start > maxStart) setStartState(maxStart)
-  }, [start, maxStart])
+  // 화면이 넓어져 칸이 늘면 start가 maxStart보다 클 수 있다 → 보여 줄 때는 current(잘라 낸 값)를 쓰므로 따로 맞추지 않는다
 
   const go = (next: number) => setStart(Math.max(0, Math.min(maxStart, next)))
   const offset = -current * step + (drag?.dx ?? 0)
   const top10 = row.kind === 'TOP10'
+  const marks = useMarks()
+  const canHover = useCanHover()
   const { byId: providerById } = useProviders()
 
   /** 끌기가 끝났을 때: 움직인 거리만큼 여러 칸 이동하고 가장 가까운 카드에 멈춘다. 1/4칸만 움직여도 한 칸은 넘어간다 */
@@ -165,9 +175,11 @@ export function Row({ row }: { row: HomeRow }) {
             {row.items.map((t, i) => {
               const rank = row.ranks?.[i] ?? i + 1
               const visible = i >= current && i < current + perPage
+              const name = t.titleKo ?? t.originalTitle ?? ''
               return (
                 <li
                   key={t.id}
+                  className={marks.disliked.has(t.id) ? 'is-disliked' : undefined}
                   style={{ width: cardWidth }}
                   onFocus={() => {
                     // 키보드로 화면 밖 카드에 가면 그 카드가 보이도록 당긴다
@@ -189,8 +201,8 @@ export function Row({ row }: { row: HomeRow }) {
                       )}
                       <span className="row-hover" aria-hidden>
                         <span className="row-hover-scores">
-                          {t.tmdbScore != null && <span><b>TMDB</b> {t.tmdbScore.toFixed(1)}</span>}
-                          {t.imdbScore != null && <span><b>IMDb</b> {t.imdbScore.toFixed(1)}</span>}
+                          {trustedScore(t.tmdbScore, t.tmdbVotes) != null && <span><b>TMDB</b> {t.tmdbScore!.toFixed(1)}</span>}
+                          {trustedScore(t.imdbScore, t.imdbVotes) != null && <span><b>IMDb</b> {t.imdbScore!.toFixed(1)}</span>}
                         </span>
                         {t.genres.length > 0 && <span className="row-hover-genres">{t.genres.slice(0, 3).join(' · ')}</span>}
                         {t.providerIds.length > 0 && (
@@ -221,6 +233,7 @@ export function Row({ row }: { row: HomeRow }) {
                       </span>
                     )}
                   </Link>
+                  {canHover && <CardMarks id={t.id} name={name} focusable={visible} />}
                 </li>
               )
             })}

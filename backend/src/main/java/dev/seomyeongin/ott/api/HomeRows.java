@@ -63,7 +63,15 @@ public class HomeRows {
             new Def("new-seasons", "새 시즌 공개", "최근 90일 안에 새 시즌이 나온 드라마", TV + """
                      and exists (select 1 from title_season s where s.title_id = t.id
                         and s.season_number > 1 and s.air_date between current_date - 90 and current_date)""",
-                    POPULAR));
+                    POPULAR),
+            // OTT에 새로 올라온 작품: 제공 정보를 처음 본 날 기준. 맨 처음 한꺼번에 수집한 날은 '새로 들어온' 게 아니라 뺀다.
+            // 상세는 detail-refresh-days(7일)마다 다시 받으므로 새로 들어온 걸 알아채는 데 최대 그만큼 걸린다
+            new Def("new-on-ott", "OTT에 새로 들어온 작품", "최근 2주 안에 구독형 OTT에 올라온 작품", """
+                    exists (select 1 from title_provider tp where tp.title_id = t.id and tp.monetization = 'FLATRATE'
+                        and tp.first_seen_at >= now() - interval '14 days'
+                        and tp.first_seen_at >= (select min(first_seen_at) from title_provider) + interval '1 day')""",
+                    "(select max(tp.first_seen_at) from title_provider tp where tp.title_id = t.id"
+                            + " and tp.monetization = 'FLATRATE') desc, " + POPULAR));
 
     /** 매일 섞어서 DAILY_THEMES개를 고르는 주제 줄 */
     private static final List<Def> THEMES = List.of(

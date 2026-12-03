@@ -108,7 +108,6 @@ export interface TitleView {
   reviews: ReviewSummary | null
   awards: Award[]
   reaction: Reaction | null
-  inWatchlist: boolean
   watchedAt: string | null
 }
 
@@ -200,12 +199,15 @@ async function get<T>(path: string): Promise<T> {
 }
 
 export type Me = { id: number; username: string; displayName: string }
-export type MeResponse = { user: Me | null; signupOpen: boolean }
+export type MeResponse = { user: Me | null; signupOpen: boolean; demoAvailable: boolean }
 export type SignupBody = { inviteCode: string; username: string; displayName: string; password: string }
 
 export type PersonalRows = { coldStart: boolean; likeCount: number; minLikes: number; rows: HomeRow[] }
-export type LibraryItem = { title: TitleCard; inWatchlist: boolean; watchedAt: string | null; reaction: Reaction | null; at: string }
-export type Library = { watchlist: LibraryItem[]; watched: LibraryItem[]; liked: LibraryItem[]; disliked: LibraryItem[] }
+export type LibraryItem = { title: TitleCard; watchedAt: string | null; reaction: Reaction | null; at: string }
+/** toWatch: 좋아요했지만 아직 안 본 작품 */
+export type Library = { liked: LibraryItem[]; toWatch: LibraryItem[]; watched: LibraryItem[]; disliked: LibraryItem[] }
+/** 카드마다 내 표시를 그리기 위한 작품 id 목록 */
+export type Marks = { liked: number[]; disliked: number[]; watched: number[] }
 export type SemanticHit = { title: TitleCard; similarity: number }
 
 export const api = {
@@ -216,13 +218,14 @@ export const api = {
     return send<Me>('POST', '/api/auth/login', undefined, form)
   },
   logout: () => send<void>('POST', '/api/auth/logout'),
+  demoLogin: () => send<Me>('POST', '/api/auth/demo'),
   signup: (body: SignupBody) => send<Me>('POST', '/api/auth/signup', body),
   changePassword: (current: string, next: string) => send<void>('PUT', '/api/auth/password', { current, next }),
   subscriptions: () => get<number[]>('/api/me/subscriptions'),
   setSubscriptions: (providerIds: number[]) => send<number[]>('PUT', '/api/me/subscriptions', { providerIds }),
-  watchlist: (id: number, on: boolean) => send<void>(on ? 'PUT' : 'DELETE', `/api/titles/${id}/watchlist`),
   watched: (id: number, on: boolean) => send<void>(on ? 'PUT' : 'DELETE', `/api/titles/${id}/watched`),
   library: () => get<Library>('/api/me/library'),
+  marks: () => get<Marks>('/api/me/marks'),
   personalRows: () => get<PersonalRows>('/api/me/rows'),
   starter: () => get<TitleCard[]>('/api/me/starter'),
   semantic: (q: string, mine: boolean, limit = 36) =>

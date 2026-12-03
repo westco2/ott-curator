@@ -1,8 +1,19 @@
 import { Link } from 'react-router'
+import { CardMarks } from './ReactionButtons'
+import { useCanHover } from './useCanHover'
+import { useMarks } from './useMarks'
 import { TMDB_IMAGE, type Provider, type TitleCard } from '../api/client'
 import { ProviderLogo } from './ProviderLogo'
 
 const MAX_LOGOS = 3
+
+/** 투표가 이보다 적은 평점은 보여 주지 않는다 (투표 1~2개로 10.0이 나오는 경우가 많다. TMDB 작품의 37%가 10표 미만) */
+export const MIN_VOTES = 10
+
+/** 믿을 만한 평점만: 투표가 MIN_VOTES 이상이고 0이 아닐 때 (공개 전 작품은 0.0으로 온다) */
+export function trustedScore(score: number | null | undefined, votes: number | null | undefined): number | null {
+  return score && (votes ?? 0) >= MIN_VOTES ? score : null
+}
 
 /**
  * 카드의 순위 칸: 모든 카드에 같은 자리에 나온다.
@@ -21,19 +32,22 @@ function CardRank({ pct, type }: { pct: number | null | undefined; type: TitleCa
 }
 
 /** 격자 · 검색 결과 · 내 목록 카드 */
-export function TitleCardView({ title, providerById, showType = true, note }: {
+export function TitleCardView({ title, providerById, showType = true, note, dimDisliked = true }: {
   title: TitleCard
   providerById: Map<number, Provider>
   showType?: boolean
-  /** 포스터 왼쪽 위 작은 표시 (예: "다시 보기", "2026-12-03 봄") */
+  /** 포스터 왼쪽 위 작은 표시 (예: "봤어요", "2026-12-03 봄") */
   note?: string
+  /** 관심 없음 표시한 작품을 흐리게 (관심 없음 목록 자체에서는 끈다) */
+  dimDisliked?: boolean
 }) {
+  const marks = useMarks()
+  const canHover = useCanHover()
   const year = title.releaseDate?.slice(0, 4)
-  // 공개 전이라 투표가 없는 작품은 0.0으로 오므로 평점이 없는 것으로 본다
-  const imdb = title.imdbScore || null
-  const tmdb = title.tmdbScore || null
+  const imdb = trustedScore(title.imdbScore, title.imdbVotes)
+  const tmdb = trustedScore(title.tmdbScore, title.tmdbVotes)
   return (
-    <li className="card">
+    <li className={`card${dimDisliked && marks.disliked.has(title.id) ? ' is-disliked' : ''}`}>
       <Link to={`/title/${title.id}`} className="card-link">
         <div className="poster">
           {title.posterPath ? (
@@ -50,7 +64,7 @@ export function TitleCardView({ title, providerById, showType = true, note }: {
           <p className="card-scores">
             {imdb != null && <span>IMDb <b>{imdb.toFixed(1)}</b></span>}
             {tmdb != null && <span>TMDB <b>{tmdb.toFixed(1)}</b></span>}
-            {imdb == null && tmdb == null && <span>아직 평점 없음</span>}
+            {imdb == null && tmdb == null && <span>{title.tmdbVotes || title.imdbVotes ? '평가가 아직 적어요' : '아직 평점 없음'}</span>}
           </p>
           <div className="card-foot">
             <CardRank pct={title.qualityPct} type={title.type} />
@@ -64,17 +78,8 @@ export function TitleCardView({ title, providerById, showType = true, note }: {
           </div>
         </div>
       </Link>
+      {canHover && <CardMarks id={title.id} name={title.titleKo ?? title.originalTitle ?? ''} />}
     </li>
-  )
-}
-
-export function Scores({ title }: { title: Pick<TitleCard, 'tmdbScore' | 'imdbScore' | 'qualityPct'> }) {
-  return (
-    <p className="scores">
-      {title.tmdbScore != null && <span>TMDB {title.tmdbScore.toFixed(1)}</span>}
-      {title.imdbScore != null && <span>IMDb {title.imdbScore.toFixed(1)}</span>}
-      <QualityBadge pct={title.qualityPct} />
-    </p>
   )
 }
 

@@ -97,7 +97,7 @@ public class ShowcaseQuery {
 
     /**
      * 비슷한 작품: 같은 감독 · 작가(3) + 겹치는 태그(2) + 겹치는 장르(1) + 품질점수(3) + 줄거리 · 분위기 임베딩 유사도(12).
-     * 같은 종류(영화/드라마) 안에서, 관심 없음 표시한 작품과 표가 너무 적은 작품은 뺀다.
+     * 같은 종류(영화/드라마) 안에서, 표가 너무 적은 작품은 뺀다 (관심 없음 표시한 작품은 화면에서 흐리게 보인다).
      * 후보는 태그나 감독 · 작가가 겹치거나, 임베딩이 아주 가까운 작품 (임베딩이 아직 없으면 예전처럼 태그 · 감독만).
      */
     static final double EMBED_GATE = 0.72;
@@ -109,7 +109,6 @@ public class ShowcaseQuery {
                 left join title_embedding src on src.title_id = :id
                 where t.id <> :id and t.type = (select type from title where id = :id)
                   and t.detail_fetched_at is not null and t.poster_path is not null
-                  and not exists (select 1 from user_reaction ur where ur.title_id = t.id and ur.user_id = :user and ur.reaction = 'DISLIKE')
                   and exists (select 1 from rating_raw r where r.title_id = t.id and r.vote_count >= 30)
                   and (exists (select 1 from title_tag tt where tt.title_id = t.id
                                and tt.tag_id in (select tag_id from title_tag where title_id = :id))

@@ -5,7 +5,15 @@ import { api } from '../api/client'
 /** 로그인 상태. user가 null이면 로그인 안 함 */
 export function useAuth() {
   const me = useQuery({ queryKey: ['me'], queryFn: api.me, staleTime: 5 * 60_000 })
-  return { user: me.data?.user ?? null, signupOpen: me.data?.signupOpen ?? false, ready: me.isSuccess || me.isError }
+  const user = me.data?.user ?? null
+  return {
+    user,
+    signupOpen: me.data?.signupOpen ?? false,
+    demoAvailable: me.data?.demoAvailable ?? false,
+    /** 포트폴리오 방문자용 체험 계정 */
+    isDemo: user?.username === 'demo',
+    ready: me.isSuccess || me.isError,
+  }
 }
 
 /** 로그인이 필요한 동작을 하려 할 때: 로그인 화면으로 보내고, 끝나면 지금 화면으로 돌아온다 */

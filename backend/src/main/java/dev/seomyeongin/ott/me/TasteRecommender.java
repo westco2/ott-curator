@@ -99,7 +99,6 @@ public class TasteRecommender {
                 select concat_ws('/',
                     (select count(*) || ':' || coalesce(max(created_at)::text, '') from user_reaction where user_id = :user),
                     (select count(*) || ':' || coalesce(max(watched_at)::text, '') from user_watched where user_id = :user),
-                    (select count(*) || ':' || coalesce(max(created_at)::text, '') from user_watchlist where user_id = :user),
                     (select count(*) || ':' || coalesce(max(created_at)::text, '') from user_subscription where user_id = :user),
                     (select count(*) || ':' || coalesce(max(updated_at)::text, '') from title_embedding),
                     current_date)
@@ -206,7 +205,6 @@ public class TasteRecommender {
                 and exists (select 1 from rating_raw r where r.title_id = %1$s.id and r.vote_count >= 30)
                 and not exists (select 1 from user_reaction x where x.title_id = %1$s.id and x.user_id = %3$d)
                 and not exists (select 1 from user_watched x where x.title_id = %1$s.id and x.user_id = %3$d)
-                and not exists (select 1 from user_watchlist x where x.title_id = %1$s.id and x.user_id = %3$d)
                 and %2$s""".formatted(t, subscriptions.sqlFilter(t, userId), userId);
     }
 

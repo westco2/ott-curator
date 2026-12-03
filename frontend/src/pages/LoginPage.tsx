@@ -13,7 +13,7 @@ export function LoginPage() {
   const next = safeNext(params.get('next'))
   const navigate = useNavigate()
   const reset = useResetAfterAuth()
-  const { signupOpen } = useAuth()
+  const { signupOpen, demoAvailable } = useAuth()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(true)
@@ -24,12 +24,19 @@ export function LoginPage() {
       navigate(next, { replace: true })
     },
   })
+  const demo = useMutation({
+    mutationFn: api.demoLogin,
+    onSuccess: async () => {
+      await reset()
+      navigate(next, { replace: true })
+    },
+  })
   return (
     <div className="auth-page">
       <form className="auth-card" onSubmit={(e) => { e.preventDefault(); login.mutate() }}>
         <div className="auth-logo" aria-hidden><Logo /></div>
         <h1>로그인</h1>
-        <p className="muted small">로그인하면 좋아요 · 보고 싶어요가 저장되고, 내 취향에 맞춰 골라 드려요.</p>
+        <p className="muted small">로그인하면 좋아요 · 봤어요 표시가 저장되고, 내 취향에 맞춰 골라 드려요.</p>
         <label>
           아이디
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" required autoFocus />
@@ -43,6 +50,16 @@ export function LoginPage() {
         </label>
         {login.isError && <p className="error-text" role="alert">{login.error.message}</p>}
         <button className="primary-button" disabled={login.isPending}>{login.isPending ? '로그인 중…' : '로그인'}</button>
+        {demoAvailable && (
+          <>
+            <div className="auth-or" aria-hidden><span>또는</span></div>
+            <button type="button" className="secondary-button demo-button" onClick={() => demo.mutate()} disabled={demo.isPending}>
+              {demo.isPending ? '들어가는 중…' : '체험 계정으로 둘러보기'}
+            </button>
+            <p className="muted small">가입 없이 좋아요 · 추천 · 채팅 추천을 써 볼 수 있어요. 체험 계정의 표시는 매일 새벽 처음으로 돌아가요.</p>
+            {demo.isError && <p className="error-text" role="alert">{demo.error.message}</p>}
+          </>
+        )}
         {signupOpen && <p className="muted small">처음이신가요? <Link to={`/signup?next=${encodeURIComponent(next)}`}>초대 코드로 가입하기</Link></p>}
       </form>
     </div>

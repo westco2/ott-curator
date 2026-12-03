@@ -48,7 +48,7 @@ class PersonalIntegrationTest {
 
     @BeforeEach
     void seed() {
-        jdbc.execute("truncate title, provider, person, user_reaction, user_watchlist, user_watched, user_subscription cascade");
+        jdbc.execute("truncate title, provider, person, user_reaction, user_watched, user_subscription cascade");
         jdbc.update("delete from app_user where id <> 1");
         loginAs(1);
         jdbc.update("insert into provider (id, name, logo_path, display_priority, enabled) values (8, 'Netflix', null, 1, true), (337, 'Disney Plus', null, 2, true)");
@@ -84,7 +84,7 @@ class PersonalIntegrationTest {
         like(sf2);
         like(romance1);
         jdbc.update("insert into user_watched (user_id, title_id) values (1, ?)", sf3);      // 본 작품
-        jdbc.update("insert into user_watchlist (user_id, title_id) values (1, ?)", sfOld);  // 이미 담은 작품
+        like(sfOld);                                                                          // 보고 싶어요(좋아요) 한 작품
         dislike(horror1);
 
         TasteRecommender.Result r = taste.recommend(1, 5);
@@ -111,31 +111,34 @@ class PersonalIntegrationTest {
     }
 
     @Test
-    void 본_작품도_다시_보고_싶어요에_담을_수_있고_좋아요한_본_작품은_다시_볼까요_줄에() {
-        controller.addWatched(sf1);
-        controller.addWatchlist(sf1);
+    void 좋아요했지만_안_본_작품은_보고_싶어요_봤고_좋아요한_작품은_다시_볼까요() {
+        like(sf1);                       // 아직 안 봄 → 보고 싶어요
         controller.addWatched(romance1);
-        like(romance1);
+        like(romance1);                  // 봤고 좋아요 → 다시 볼까요?
+        controller.addWatched(sf2);      // 봤지만 좋아요는 안 함 → 어느 줄에도 없음
+        dislike(horror1);
 
         PersonalController.PersonalRows rows = controller.rows();
         PersonalController.PersonalRow watchlist = rows.rows().stream().filter(r -> r.key().equals("watchlist")).findFirst().orElseThrow();
         assertThat(watchlist.items()).extracting(TitleCard::id).containsExactly(sf1);
-        assertThat(watchlist.reasons()).containsExactly("다시 보기");
         PersonalController.PersonalRow rewatch = rows.rows().stream().filter(r -> r.key().equals("rewatch")).findFirst().orElseThrow();
         assertThat(rewatch.items()).extracting(TitleCard::id).containsExactly(romance1);
 
-        TitleDetailQuery.TitleView view = details.find(sf1, 1).orElseThrow();
-        assertThat(view.inWatchlist()).isTrue();
-        assertThat(view.watchedAt()).isNotNull();
+        assertThat(details.find(romance1, 1).orElseThrow().watchedAt()).isNotNull();
 
         PersonalController.Library library = controller.library();
-        assertThat(library.watchlist()).extracting(i -> i.title().id()).containsExactly(sf1);
-        assertThat(library.watched()).extracting(i -> i.title().id()).containsExactlyInAnyOrder(sf1, romance1);
-        assertThat(library.liked()).extracting(i -> i.title().id()).containsExactly(romance1);
+        assertThat(library.liked()).extracting(i -> i.title().id()).containsExactlyInAnyOrder(sf1, romance1);
+        assertThat(library.toWatch()).extracting(i -> i.title().id()).containsExactly(sf1);
+        assertThat(library.watched()).extracting(i -> i.title().id()).containsExactlyInAnyOrder(romance1, sf2);
+        assertThat(library.disliked()).extracting(i -> i.title().id()).containsExactly(horror1);
 
-        controller.removeWatched(sf1);
-        assertThat(details.find(sf1, 1).orElseThrow().watchedAt()).isNull();
-        assertThat(details.find(sf1, 1).orElseThrow().inWatchlist()).isTrue();   // 따로 지워진다
+        PersonalController.Marks marks = controller.marks();
+        assertThat(marks.liked()).containsExactlyInAnyOrder(sf1, romance1);
+        assertThat(marks.disliked()).containsExactly(horror1);
+        assertThat(marks.watched()).containsExactlyInAnyOrder(romance1, sf2);
+
+        controller.removeWatched(romance1);   // 봤어요만 지우면 좋아요는 남아 보고 싶어요로 옮겨 간다
+        assertThat(controller.library().toWatch()).extracting(i -> i.title().id()).containsExactlyInAnyOrder(sf1, romance1);
     }
 
     @Test
@@ -200,17 +203,17 @@ class PersonalIntegrationTest {
         like(sf1);
         like(sf2);
         like(romance1);
-        jdbc.update("insert into user_watchlist (user_id, title_id) values (?, ?)", sister, romance2);
+        jdbc.update("insert into user_watched (user_id, title_id) values (?, ?)", sister, romance2);
 
         loginAs(sister);
         assertThat(taste.recommend(sister, 10).coldStart()).isTrue();          // 동생은 아직 좋아요가 없다
         assertThat(details.find(sf1, sister).orElseThrow().reaction()).isNull();
-        assertThat(controller.library().watchlist()).extracting(i -> i.title().id()).containsExactly(romance2);
+        assertThat(controller.library().watched()).extracting(i -> i.title().id()).containsExactly(romance2);
         controller.setSubscriptions(new PersonalController.SubscriptionBody(List.of(337)));
 
         loginAs(1);
         assertThat(details.find(sf1, 1).orElseThrow().reaction()).isEqualTo("LIKE");
-        assertThat(controller.library().watchlist()).isEmpty();
+        assertThat(controller.library().watched()).isEmpty();
         assertThat(controller.subscriptions()).isEmpty();                        // 구독도 사람마다
         assertThat(taste.recommend(1, 10).picks()).extracting(p -> p.title().id()).contains(romance2);
     }

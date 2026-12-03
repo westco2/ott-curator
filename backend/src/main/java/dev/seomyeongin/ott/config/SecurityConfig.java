@@ -47,7 +47,7 @@ public class SecurityConfig {
 
     /** 로그인해야 하는 API */
     static final String[] PERSONAL = { "/api/me/**", "/api/reactions", "/api/recommend/**", "/api/auth/password" };
-    static final String[] PERSONAL_MARKS = { "/api/titles/*/reaction", "/api/titles/*/watchlist", "/api/titles/*/watched" };
+    static final String[] PERSONAL_MARKS = { "/api/titles/*/reaction", "/api/titles/*/watched" };
 
     @Bean
     @Order(1)

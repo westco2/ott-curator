@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, Bookmark, Check, Heart } from 'lucide-react'
+import { Ban, Check, Heart } from 'lucide-react'
 import { useState } from 'react'
 import { api, type LibraryItem } from '../api/client'
 import { ProviderLogo } from '../components/ProviderLogo'
@@ -8,26 +8,25 @@ import { useProviders } from '../components/useProviders'
 import { useAuth } from '../components/useAuth'
 import { LoginRequired } from '../components/UserMenu'
 
-type Tab = 'watchlist' | 'watched' | 'liked' | 'disliked'
+type Tab = 'liked' | 'watched' | 'disliked'
 const TABS: { key: Tab; label: string; icon: typeof Heart; empty: string }[] = [
-  { key: 'watchlist', label: '보고 싶어요', icon: Bookmark, empty: '작품 상세에서 "보고 싶어요"를 누르면 여기에 모여요.' },
-  { key: 'watched', label: '봤어요', icon: Check, empty: '본 작품을 표시하면 "나를 위한 추천"에서 빠지고, 좋아요도 했으면 "다시 볼까요?" 줄에 나와요.' },
-  { key: 'liked', label: '좋아요', icon: Heart, empty: '좋아요를 누른 작품과 비슷한 작품을 추천해요.' },
-  { key: 'disliked', label: '관심 없음', icon: Ban, empty: '관심 없음으로 표시한 작품과 아주 비슷한 작품은 추천에서 내려가요.' },
+  { key: 'liked', label: '좋아요', icon: Heart, empty: '좋아요한 작품과 비슷한 작품을 추천해요. 아직 안 본 작품은 홈 "보고 싶어요" 줄에도 나와요.' },
+  { key: 'watched', label: '봤어요', icon: Check, empty: '본 작품은 "나를 위한 추천"에서 빠지고, 좋아요도 했으면 홈 "다시 볼까요?" 줄에 나와요.' },
+  { key: 'disliked', label: '관심 없음', icon: Ban, empty: '관심 없음 표시한 작품은 추천에서 빠지고, 다른 목록에서는 흐리게 보여요.' },
 ]
 
-/** 내 목록: 구독 OTT 설정 + 보고 싶어요 · 봤어요 · 좋아요 · 관심 없음 + 계정 */
+/** 내 목록: 구독 OTT 설정 + 좋아요 · 봤어요 · 관심 없음 + 계정 */
 export function MyPage() {
   const { user, ready } = useAuth()
   if (!ready) return null
-  if (!user) return <LoginRequired what="보고 싶어요 · 봤어요 · 좋아요 목록과 구독 OTT는 사람마다 따로 저장돼요." />
+  if (!user) return <LoginRequired what="좋아요 · 봤어요 · 관심 없음 표시와 구독 OTT는 사람마다 따로 저장돼요." />
   return <MyLibrary key={user.id} />
 }
 
 function MyLibrary() {
-  const { user } = useAuth()
+  const { user, isDemo } = useAuth()
   const library = useQuery({ queryKey: ['library'], queryFn: api.library })
-  const [tab, setTab] = useState<Tab>('watchlist')
+  const [tab, setTab] = useState<Tab>('liked')
   const { byId } = useProviders()
   const items: LibraryItem[] = library.data?.[tab] ?? []
   return (
@@ -52,11 +51,11 @@ function MyLibrary() {
       )}
       <ul className="grid">
         {items.map((item) => (
-          <TitleCardView key={item.title.id} title={item.title} providerById={byId}
-            note={tab === 'watchlist' && item.watchedAt ? '다시 보기' : tab === 'watched' && item.watchedAt ? `${item.watchedAt.slice(0, 10)} 봄` : undefined} />
+          <TitleCardView key={item.title.id} title={item.title} providerById={byId} dimDisliked={tab !== 'disliked'}
+            note={tab === 'liked' && item.watchedAt ? '봤어요' : tab === 'watched' && item.watchedAt ? `${item.watchedAt.slice(0, 10)} 봄` : undefined} />
         ))}
       </ul>
-      <Account />
+      {isDemo ? <p className="muted small demo-note">체험 계정이에요. 누른 표시는 매일 새벽 처음 상태로 돌아가요.</p> : <Account />}
     </>
   )
 }

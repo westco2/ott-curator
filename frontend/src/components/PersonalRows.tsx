@@ -69,6 +69,7 @@ function Starter({ likeCount, minLikes, onClose }: { likeCount: number; minLikes
     onSettled: () => {
       client.invalidateQueries({ queryKey: ['me-rows'] })
       client.invalidateQueries({ queryKey: ['reactions'] })
+      client.invalidateQueries({ queryKey: ['marks'] })
     },
   })
   const count = Math.max(likeCount, liked.size)

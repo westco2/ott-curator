@@ -140,6 +140,26 @@ class CatalogQueriesIntegrationTest {
     }
 
     @Test
+    void OTT에_새로_들어온_작품은_첫_수집일을_빼고_최근_2주만() {
+        List<Long> movies = jdbc.queryForList("select id from title where tmdb_id >= 100 order by tmdb_id", Long.class);
+        // 첫 수집(20일 전)에 다 같이 들어온 것처럼 맞춘 뒤, 그 뒤에 새로 들어온 것 5편 · 3주 전 것 1편
+        jdbc.update("update title_provider set first_seen_at = now() - interval '20 days'");
+        for (int i = 0; i < 5; i++) {
+            jdbc.update("update title_provider set first_seen_at = now() - (? || ' days')::interval where title_id = ?",
+                    String.valueOf(i + 1), movies.get(i));
+        }
+        jdbc.update("update title_provider set first_seen_at = now() - interval '19 days' where title_id = ?", squidGame);
+
+        home.evict();
+        HomeRows.Row row = home.rows().stream().filter(r -> r.key().equals("new-on-ott")).findFirst().orElseThrow();
+        assertThat(row.items()).extracting(TitleCard::id).containsExactlyElementsOf(movies.subList(0, 5));   // 최근 들어온 순
+
+        jdbc.update("update title_provider set first_seen_at = now() - interval '1 days'");   // 첫 수집 직후: 전부 첫날
+        home.evict();
+        assertThat(home.rows()).noneMatch(r -> r.key().equals("new-on-ott"));
+    }
+
+    @Test
     void 날짜별로_고르되_순서와_상위는_유지한다() {
         List<Integer> items = java.util.stream.IntStream.range(0, 40).boxed().toList();
         List<Integer> a = HomeRows.dailyPick(items, 20, 1);

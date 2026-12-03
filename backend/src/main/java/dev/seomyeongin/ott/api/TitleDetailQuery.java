@@ -27,7 +27,7 @@ public class TitleDetailQuery {
             String posterPath, String backdropPath, List<String> originCountries,
             Rating tmdb, Rating imdb, Quality quality, List<String> genres, List<TagView> tags,
             List<CreditView> credits, List<ProviderOffer> providers, ReviewSummary reviews, List<AwardView> awards,
-            String reaction, boolean inWatchlist, java.time.OffsetDateTime watchedAt) {
+            String reaction, java.time.OffsetDateTime watchedAt) {
     }
 
     /** ceremony가 null이면 그 밖의 시상식 */
@@ -62,7 +62,7 @@ public class TitleDetailQuery {
             Double imdbScore, Integer imdbVotes, Integer imdbRatedEpisodes) {
     }
 
-    /** userId: 좋아요 · 보고 싶어요 · 봤어요를 볼 사람 (로그인 안 했으면 0 → 모두 비어 있음) */
+    /** userId: 좋아요 · 관심 없음 · 봤어요를 볼 사람 (로그인 안 했으면 0 → 모두 비어 있음) */
     public Optional<TitleView> find(long id, long userId) {
         return jdbc.sql("""
                 select t.*, tm.score::float8 as tmdb_score, tm.vote_count as tmdb_votes,
@@ -70,7 +70,6 @@ public class TitleDetailQuery {
                        q.combined_pct::float8 as combined_pct, q.genre_pct::float8 as genre_pct,
                        q.quality_score::float8 as quality_score,
                        (select reaction from user_reaction ur where ur.title_id = t.id and ur.user_id = :user) as reaction,
-                       exists (select 1 from user_watchlist w where w.title_id = t.id and w.user_id = :user) as in_watchlist,
                        (select watched_at from user_watched w where w.title_id = t.id and w.user_id = :user) as watched_at
                 from title t
                 left join rating_raw tm on tm.title_id = t.id and tm.source = 'TMDB'
@@ -93,7 +92,7 @@ public class TitleDetailQuery {
                                 (Double) rs.getObject("genre_pct", Double.class),
                                 (Double) rs.getObject("quality_score", Double.class)),
                         genres(id), tags(id), credits(id), providers(id), reviews(id).orElse(null), awards(id),
-                        rs.getString("reaction"), rs.getBoolean("in_watchlist"),
+                        rs.getString("reaction"),
                         rs.getObject("watched_at", java.time.OffsetDateTime.class)))
                 .optional();
     }

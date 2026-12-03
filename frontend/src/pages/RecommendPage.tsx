@@ -42,7 +42,7 @@ function ChatRecommend({ storeKey }: { storeKey: string }) {
 
   useEffect(() => {
     sessionStorage.setItem(storeKey, JSON.stringify(turns))
-  }, [turns])
+  }, [turns, storeKey])
 
   const ask = useMutation({
     mutationFn: (history: Turn[]) => {

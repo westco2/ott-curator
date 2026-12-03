@@ -31,7 +31,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
-/** Step 5 개인 기능: 구독 OTT, 보고 싶어요 · 봤어요, 내 목록, 나를 위한 줄, 뜻으로 찾는 검색 */
+/** Step 5 개인 기능: 구독 OTT, 봤어요, 내 목록, 나를 위한 줄, 뜻으로 찾는 검색 */
 @RestController
 @RequestMapping("/api")
 @Validated
@@ -40,12 +40,16 @@ public class PersonalController {
     public record SubscriptionBody(List<Integer> providerIds) {
     }
 
-    public record LibraryItem(TitleCard title, boolean inWatchlist, OffsetDateTime watchedAt, String reaction,
-            OffsetDateTime at) {
+    public record LibraryItem(TitleCard title, OffsetDateTime watchedAt, String reaction, OffsetDateTime at) {
     }
 
-    public record Library(List<LibraryItem> watchlist, List<LibraryItem> watched, List<LibraryItem> liked,
+    /** toWatch: 좋아요했지만 아직 안 본 작품 (= 보고 싶어요) */
+    public record Library(List<LibraryItem> liked, List<LibraryItem> toWatch, List<LibraryItem> watched,
             List<LibraryItem> disliked) {
+    }
+
+    /** 화면에서 카드마다 내 표시를 그리기 위한 가벼운 목록 (작품 id만) */
+    public record Marks(List<Long> liked, List<Long> disliked, List<Long> watched) {
     }
 
     /** 홈 줄과 같은 모양 + 카드마다 이유 한 줄. reasonIcon: 이유 앞에 그릴 아이콘 ("heart" = 좋아요 표시한 작품 때문) */
@@ -86,18 +90,7 @@ public class PersonalController {
         return subscriptions.replace(currentUser.require(), body == null ? List.of() : body.providerIds());
     }
 
-    // ── 보고 싶어요 · 봤어요 (서로 따로) ──
-    @PutMapping("/titles/{id}/watchlist")
-    public ResponseEntity<Void> addWatchlist(@PathVariable long id) {
-        return mark(id, "insert into user_watchlist (user_id, title_id) values (?, ?) on conflict do nothing");
-    }
-
-    @DeleteMapping("/titles/{id}/watchlist")
-    public ResponseEntity<Void> removeWatchlist(@PathVariable long id) {
-        jdbc.sql("delete from user_watchlist where user_id = ? and title_id = ?").params(currentUser.require(), id).update();
-        return ResponseEntity.noContent().build();
-    }
-
+    // ── 봤어요 (좋아요 · 관심 없음과 따로) ──
     @PutMapping("/titles/{id}/watched")
     public ResponseEntity<Void> addWatched(@PathVariable long id) {
         return mark(id, "insert into user_watched (user_id, title_id) values (?, ?) on conflict (user_id, title_id) do update set watched_at = now()");
@@ -121,32 +114,41 @@ public class PersonalController {
     @GetMapping("/me/library")
     public Library library() {
         long user = currentUser.require();
-        record Row(long id, boolean inWatchlist, OffsetDateTime listedAt, OffsetDateTime watchedAt, String reaction,
-                OffsetDateTime reactedAt) {
+        record Row(long id, OffsetDateTime watchedAt, String reaction, OffsetDateTime reactedAt) {
         }
         List<Row> rows = jdbc.sql("""
-                select ids.id, w.created_at as listed_at, v.watched_at, r.reaction, r.created_at as reacted_at
-                from (select title_id as id from user_watchlist where user_id = :user
-                      union select title_id from user_watched where user_id = :user
+                select ids.id, v.watched_at, r.reaction, r.created_at as reacted_at
+                from (select title_id as id from user_watched where user_id = :user
                       union select title_id from user_reaction where user_id = :user) ids
-                left join user_watchlist w on w.title_id = ids.id and w.user_id = :user
                 left join user_watched v on v.title_id = ids.id and v.user_id = :user
                 left join user_reaction r on r.title_id = ids.id and r.user_id = :user
-                """).param("user", user).query((rs, i) -> new Row(rs.getLong("id"), rs.getObject("listed_at") != null,
-                        rs.getObject("listed_at", OffsetDateTime.class), rs.getObject("watched_at", OffsetDateTime.class),
-                        rs.getString("reaction"), rs.getObject("reacted_at", OffsetDateTime.class)))
+                """).param("user", user).query((rs, i) -> new Row(rs.getLong("id"),
+                        rs.getObject("watched_at", OffsetDateTime.class), rs.getString("reaction"),
+                        rs.getObject("reacted_at", OffsetDateTime.class)))
                 .list();
         Map<Long, TitleCard> cards = cards(rows.stream().map(Row::id).toList());
         java.util.function.BiFunction<Row, OffsetDateTime, LibraryItem> item = (r, at) -> new LibraryItem(cards.get(r.id()),
-                r.inWatchlist(), r.watchedAt(), r.reaction(), at);
+                r.watchedAt(), r.reaction(), at);
         java.util.function.Function<java.util.stream.Stream<LibraryItem>, List<LibraryItem>> sorted = s -> s
                 .filter(i -> i.title() != null)
                 .sorted(java.util.Comparator.comparing(LibraryItem::at).reversed()).toList();
         return new Library(
-                sorted.apply(rows.stream().filter(Row::inWatchlist).map(r -> item.apply(r, r.listedAt()))),
-                sorted.apply(rows.stream().filter(r -> r.watchedAt() != null).map(r -> item.apply(r, r.watchedAt()))),
                 sorted.apply(rows.stream().filter(r -> "LIKE".equals(r.reaction())).map(r -> item.apply(r, r.reactedAt()))),
+                sorted.apply(rows.stream().filter(r -> "LIKE".equals(r.reaction()) && r.watchedAt() == null)
+                        .map(r -> item.apply(r, r.reactedAt()))),
+                sorted.apply(rows.stream().filter(r -> r.watchedAt() != null).map(r -> item.apply(r, r.watchedAt()))),
                 sorted.apply(rows.stream().filter(r -> "DISLIKE".equals(r.reaction())).map(r -> item.apply(r, r.reactedAt()))));
+    }
+
+    @GetMapping("/me/marks")
+    public Marks marks() {
+        long user = currentUser.require();
+        List<Long> liked = jdbc.sql("select title_id from user_reaction where user_id = ? and reaction = 'LIKE'").param(user)
+                .query(Long.class).list();
+        List<Long> disliked = jdbc.sql("select title_id from user_reaction where user_id = ? and reaction = 'DISLIKE'")
+                .param(user).query(Long.class).list();
+        List<Long> watched = jdbc.sql("select title_id from user_watched where user_id = ?").param(user).query(Long.class).list();
+        return new Marks(liked, disliked, watched);
     }
 
     // ── 홈 맨 위 개인 줄 ──
@@ -155,14 +157,17 @@ public class PersonalController {
         long user = currentUser.require();
         List<PersonalRow> rows = new ArrayList<>();
 
-        // 1) 보고 싶어요 (최근 담은 순). 이미 본 작품이면 "다시 보기"
-        List<Long> listed = jdbc.sql("select title_id from user_watchlist where user_id = ? order by created_at desc limit 40")
-                .param(user).query(Long.class).list();
-        Set<Long> watched = new HashSet<>(jdbc.sql("select title_id from user_watched where user_id = ?").param(user).query(Long.class).list());
+        // 1) 보고 싶어요 = 좋아요했지만 아직 안 본 작품 (최근 좋아요한 순)
+        List<Long> listed = jdbc.sql("""
+                select r.title_id from user_reaction r
+                where r.user_id = ? and r.reaction = 'LIKE'
+                  and not exists (select 1 from user_watched v where v.title_id = r.title_id and v.user_id = r.user_id)
+                order by r.created_at desc limit 40
+                """).param(user).query(Long.class).list();
         if (!listed.isEmpty()) {
             List<TitleCard> items = ordered(listed);
-            rows.add(new PersonalRow("watchlist", "보고 싶어요", items.size() + "편", "ROW", items, null,
-                    items.stream().map(c -> watched.contains(c.id()) ? "다시 보기" : null).toList(), null));
+            rows.add(new PersonalRow("watchlist", "보고 싶어요", "좋아요했지만 아직 안 본 작품 · " + items.size() + "편", "ROW",
+                    items, null, null, null));
         }
 
         // 2) 나를 위한 추천 + 3) ‘○○’ 좋아하셨다면 (매일 다른 ❤️ 작품 2개)
@@ -186,11 +191,11 @@ public class PersonalController {
             }
         }
 
-        // 4) 다시 볼까요? 봤고 ❤️ 표시한 작품, 오래전에 본 것부터 (보고 싶어요에 이미 있으면 뺀다)
+        // 4) 다시 볼까요? 봤고 좋아요한 작품, 오래전에 본 것부터
         List<Long> rewatch = jdbc.sql("""
                 select v.title_id from user_watched v
                 join user_reaction r on r.title_id = v.title_id and r.user_id = v.user_id and r.reaction = 'LIKE'
-                where v.user_id = ? and not exists (select 1 from user_watchlist w where w.title_id = v.title_id and w.user_id = v.user_id)
+                where v.user_id = ?
                 order by v.watched_at limit 20
                 """).param(user).query(Long.class).list();
         if (!rewatch.isEmpty()) {

@@ -8,6 +8,18 @@ OTT(넷플릭스·티빙·웨이브·쿠팡플레이·디즈니+ 등) 작품을 
 - 설계: [docs/DESIGN.md](docs/DESIGN.md)
 - 스택: Spring Boot 4.2 (Java 21) + Spring Batch 6 · React 19 + TypeScript (Vite) · PostgreSQL 17 + pgvector
 
+## 화면
+
+| 홈 | 둘러보기 |
+|---|---|
+| ![홈](docs/screenshots/home.png) | ![둘러보기](docs/screenshots/browse.png) |
+| **상세** | **리뷰 여론 (TMDB 사용자 리뷰 AI 분석)** |
+| ![상세](docs/screenshots/detail.png) | ![리뷰 여론](docs/screenshots/detail-reviews.png) |
+
+<p><img src="docs/screenshots/mobile-home.png" width="260" alt="모바일 홈"> <img src="docs/screenshots/mobile-detail.png" width="260" alt="모바일 상세"></p>
+
+모바일은 홈 화면에 추가해 앱처럼 쓸 수 있다 (PWA).
+
 ## 구조
 
 ```
@@ -33,6 +45,22 @@ set -a; . ../.env; set +a                   # Spring은 .env를 자동으로 읽
 cd frontend
 npm install && npm run dev                  # http://localhost:5175
 ```
+
+## 상시 운영 (맥미니)
+
+```bash
+./scripts/macos/install-service.sh     # 설치 · 새 버전 배포 (다시 실행해도 됨)
+./scripts/macos/uninstall-service.sh   # 되돌리기
+```
+
+- 백엔드를 launchd(로그인하면 자동 시작 · 죽으면 다시 시작)로 `127.0.0.1:8097`에 띄우고, 화면 빌드도 같은 주소에서 제공한다(`OTT_WEB_DIST`).
+- 빌드한 jar와 화면은 `~/Library/Application Support/ott-curator`로 복사해서 돌린다 → 개발 중 다시 빌드해도 운영 화면은 그대로.
+- 바깥 주소는 `tailscale serve`(HTTP 8097) → Tailscale에 로그인한 기기에서 `http://mini-macmini:8097`. 서버 자체는 127.0.0.1에만 열린다.
+- `.env`는 서버가 뜰 때 `scripts/macos/run.sh`가 읽는다 (plist에 비밀 값을 넣지 않음). 상시 운영에서는 매일 자동 수집이 기본으로 켜진다.
+- DB 컨테이너는 `restart: unless-stopped` → Docker가 뜨면 함께 뜬다.
+- 로그: `~/Library/Logs/ott-curator/api.log` · 다시 시작: `launchctl kickstart -k gui/$(id -u)/dev.seomyeongin.ott-curator`
+- 다시 설치하면 서버가 재시작되므로 돌고 있는 배치 잡은 끊긴다 (관리 API `executions/{id}/restart`로 이어서 실행).
+- 개발할 때는 운영 서버와 포트가 겹치므로 `bootRun` 전에 `launchctl bootout gui/$(id -u)/dev.seomyeongin.ott-curator`.
 
 ## 수집 잡 (관리 API, HTTP Basic)
 
@@ -87,13 +115,17 @@ API: `GET /api/genres`, `GET /api/titles?type&provider&genre&sort=POPULAR|QUALIT
 
 ## 가족 계정 (로그인)
 
-- 작품 조회 · 검색 · 둘러보기는 누구나, 표시(좋아요 · 보고 싶어요 · 봤어요) · 추천 · 내 목록은 로그인해야 한다. 모든 표시와 구독 OTT는 사람마다 따로.
+- 작품 조회 · 검색 · 둘러보기는 누구나, 표시(좋아요 · 봤어요 · 관심 없음) · 추천 · 내 목록은 로그인해야 한다. 모든 표시와 구독 OTT는 사람마다 따로.
 - **주인 계정**: 첫 계정(id 1)에 지금까지의 표시가 들어 있다. `.env`의 `OTT_OWNER_USERNAME` · `OTT_OWNER_PASSWORD` · `OTT_OWNER_NAME`으로 정하고,
   비밀번호가 없으면 서버가 처음 뜰 때 임시 비밀번호를 로그에 한 번 출력한다 → 로그인 후 내 목록 > 계정에서 바꾼다.
 - **가족 가입**: `.env`에 `OTT_INVITE_CODE`를 넣으면 `/signup`에서 그 코드로 가입할 수 있다 (비어 있으면 가입 불가).
 - 세션 로그인(Spring Security 폼 로그인) + "로그인 상태 유지" 90일(DB 토큰 `persistent_logins`, 쓸 때마다 바뀌고 재사용되면 막힘),
   비밀번호 BCrypt, 쿠키 세션이라 CSRF 방어(프런트가 `XSRF-TOKEN` 쿠키를 `X-XSRF-TOKEN` 헤더로).
 - 관리 API(`/api/admin/**`)는 그대로 관리자 Basic 인증 (가족 계정으로는 403).
+
+- **체험 계정**(포트폴리오 방문자용): `OTT_DEMO_ENABLED=true`면 로그인 화면에 "체험 계정으로 둘러보기" 버튼이 생긴다.
+  비밀번호 없이 세션만 만들고(로그인 유지 쿠키 없음), 좋아요 5편이 미리 들어 있어 추천을 바로 볼 수 있다.
+  매일 04:30과 서버 시작 때 처음 상태로 되돌리며, 비밀번호 로그인 · 변경은 막는다.
 
 API: `GET /api/auth/me`, `POST /api/auth/login`(폼: username · password · remember-me), `POST /api/auth/logout`,
 `POST /api/auth/signup`, `PUT /api/auth/password`
@@ -102,27 +134,33 @@ API: `GET /api/auth/me`, `POST /api/auth/login`(폼: username · password · rem
 
 Ollama에 임베딩 모델이 필요하다: `ollama pull bge-m3`
 
-- **표시**: 좋아요 / 관심 없음(`user_reaction`), 보고 싶어요(`user_watchlist`), 봤어요(`user_watched`). 보고 싶어요와 봤어요는 따로라서
-  본 작품도 다시 보고 싶으면 담을 수 있다 (= "다시 보기").
+- **표시**: 좋아요 / 관심 없음(`user_reaction`, 둘 중 하나) + 봤어요(`user_watched`, 따로) 세 가지뿐이다.
+  "보고 싶어요"는 따로 저장하지 않고 조합으로 보여 준다: 좋아요 + 안 봄 = 보고 싶어요, 좋아요 + 봤어요 = 다시 볼까요?
+  (예전 `user_watchlist`는 V10에서 좋아요로 합쳤다.) 상세 화면 버튼, PC에서는 카드에 마우스를 올려도 누를 수 있다.
+- **관심 없음**: 추천(나를 위한 추천 · 채팅 추천 · 뜻으로 찾기)에서만 빠지고, 홈 · 둘러보기 · 비슷한 작품 같은 목록에서는 흑백으로 흐리게 보인다.
 - **구독 OTT**(`user_subscription`): 고르면 나를 위한 추천 · 채팅 추천(OTT를 말하지 않았을 때) · 뜻으로 찾기가 그 OTT 작품만. 비어 있으면 전체.
 - **나를 위한 추천**(`TasteRecommender`): 좋아요 3편 이상부터. 좋아요한 작품마다 임베딩이 가까운 작품을 모으고(최근 좋아요일수록 가중치 큼),
   `0.55·관련도 + 0.2·취향 프로필 유사도 + 0.15·품질 + 0.1·신선도 − 관심 없음과 아주 비슷하면 감점` → MMR로 다양하게.
   이유는 가장 가까운 좋아요 작품 + 함께 가진 태그. 이미 표시한 작품(봤어요 포함)은 뺀다.
-- **홈 개인 줄**: 보고 싶어요 · 나를 위한 추천 · ‘○○’ 좋아하셨다면(매일 다른 좋아요 작품 2개) · 다시 볼까요?(봤고 좋아요한 작품).
+- **홈 개인 줄**: 보고 싶어요(좋아요했지만 안 본 작품) · 나를 위한 추천 · ‘○○’ 좋아하셨다면(매일 다른 좋아요 작품 2개) · 다시 볼까요?(봤고 좋아요한 작품).
   좋아요가 3편보다 적으면 "좋아하는 작품 고르기" 카드.
 - **뜻으로 찾기**(`SemanticSearch`): 검색어 임베딩과 가까운 300편 + 규칙으로 뽑은 조건(종류 · 나라 · 장르 · 태그 · 사람 이름 · 작품 제목) 보너스.
   "기생충 같은 영화"처럼 제목이 있으면 그 작품 임베딩을 반 섞는다. 임베딩할 글에는 제목을 넣지 않는다 (제목 낱말만 같은 작품이 가깝게 나오는 것을 막음).
 - **비슷한 작품**: 감독 · 작가 · 태그 · 장르 겹침 + 임베딩 유사도.
 
-API: `GET/PUT /api/me/subscriptions`, `PUT/DELETE /api/titles/{id}/watchlist|watched`, `GET /api/me/library`, `GET /api/me/rows`,
+API: `GET/PUT /api/me/subscriptions`, `PUT/DELETE /api/titles/{id}/reaction|watched`, `GET /api/me/library`, `GET /api/me/marks`(카드에 그릴 내 표시 id), `GET /api/me/rows`,
 `GET /api/me/starter`, `GET /api/search/semantic?q&mine&limit`
 
 ## 테스트
 
 ```bash
 cd backend && ./gradlew test      # Docker 필요 (Testcontainers로 pgvector Postgres를 띄움)
-cd frontend && npm run build      # 타입 체크 + 빌드
+cd frontend && npm run lint && npm run build   # 린트 · 타입 체크 · 빌드
+cd frontend && npm run test:e2e   # Playwright e2e (PC · 모바일). API는 e2e/fixtures/api.json 가짜 응답이라 백엔드 없이 돈다
 ```
+
+e2e 가짜 응답을 다시 받으려면 백엔드를 띄운 뒤 `node e2e/capture-fixtures.mjs`.
+GitHub Actions(`.github/workflows/ci.yml`)가 푸시 · PR마다 백엔드 테스트와 화면 린트 · 빌드 · e2e를 돌린다.
 
 ## Step 0 — 검증 스크립트
 

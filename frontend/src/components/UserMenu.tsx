@@ -7,7 +7,7 @@ import { useAuth, useResetAfterAuth } from './useAuth'
 
 /** 사람마다 다른 색 (이름 첫 글자 동그라미) */
 const COLORS = ['#e5484d', '#4c9df0', '#30a46c', '#f5a524', '#8e4ec6', '#12a594', '#d6409f']
-export const userColor = (id: number) => COLORS[(id - 1) % COLORS.length]
+const userColor = (id: number) => COLORS[(id - 1) % COLORS.length]
 
 /** 상단 오른쪽: 로그인했으면 이름 동그라미(누르면 메뉴), 아니면 로그인 버튼 */
 export function UserMenu() {

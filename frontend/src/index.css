@@ -637,3 +637,25 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
 }
 .grid.loading { opacity: .5; transition: opacity .2s; }
 .review-source { margin: -6px 0 12px; line-height: 1.5; }
+.auth-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.demo-button { height: 44px; }
+.demo-note { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border); }
+
+/* ── 카드 위 표시 버튼 (마우스를 올리면) · 관심 없음은 흐리게 ── */
+.row-track > li, .grid > .card { position: relative; }
+.card-marks { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; flex-direction: column; gap: 6px; }
+.card-mark { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 0;
+  color: #fff; background: rgb(0 0 0 / .62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); cursor: pointer;
+  opacity: 0; transform: scale(.85); transition: opacity .15s, transform .15s, background .15s; }
+.card-mark:hover { background: rgb(0 0 0 / .85); }
+.card-mark:focus-visible { opacity: 1; transform: none; outline: 2px solid var(--accent); outline-offset: 1px; }
+li:hover > .card-marks .card-mark, .card-marks:has(:focus-visible) .card-mark { opacity: 1; transform: none; }
+.card-mark.like.on { color: #fff; background: #e5484d; }
+.card-mark.seen.on { color: #fff; background: var(--pos); }
+.card-mark.dislike.on { color: #fff; background: #5b5f66; }
+
+.is-disliked .row-poster img, .is-disliked .poster img { filter: grayscale(1); opacity: .35; transition: opacity .2s, filter .2s, transform .25s; }
+.is-disliked .row-title, .is-disliked .row-meta, .is-disliked .row-reason, .is-disliked .body { opacity: .45; }
+.is-disliked:hover .row-poster img, .is-disliked:hover .poster img { opacity: .75; }
+.is-disliked .rank { opacity: .3; }

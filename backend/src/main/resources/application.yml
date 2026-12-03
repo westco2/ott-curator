@@ -6,6 +6,8 @@ server:
       cookie:
         http-only: true
         same-site: lax
+  mime-mappings:
+    webmanifest: application/manifest+json   # 홈 화면에 추가(PWA)용
 
 spring:
   application:
@@ -30,6 +32,9 @@ spring:
       initialize-schema: always   # Spring Batch 메타 테이블 (BATCH_*)
 
 ott:
+  web:
+    # 화면 빌드 폴더. 지정하면 API와 같은 주소에서 화면도 제공한다 (상시 운영). 개발 중에는 비워 두고 Vite(5175)를 쓴다
+    dist: ${OTT_WEB_DIST:}
   auth:
     # 첫 계정(지금까지의 표시가 들어 있는 주인 계정). 비밀번호가 없으면 임시 비밀번호를 로그에 한 번 출력
     owner-username: ${OTT_OWNER_USERNAME:owner}
@@ -37,6 +42,8 @@ ott:
     owner-name: ${OTT_OWNER_NAME:나}
     # 가족 가입용 초대 코드. 비어 있으면 가입을 받지 않는다
     invite-code: ${OTT_INVITE_CODE:}
+    # 포트폴리오 방문자용 체험 계정 (비밀번호 없이 버튼으로 로그인, 매일 04:30 초기화). 가족만 쓸 때는 꺼 둔다
+    demo-enabled: ${OTT_DEMO_ENABLED:false}
   # 광고를 붙여 배포할 때 true → 비상업 라이선스 소스(IMDb 데이터셋 등)가 꺼진다
   commercial-mode: ${COMMERCIAL_MODE:false}
   admin:

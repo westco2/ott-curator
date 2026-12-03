@@ -145,5 +145,5 @@ function useScrollMemory() {
       window.removeEventListener('touchmove', onTouch)
       window.removeEventListener('keydown', onKey)
     }
-  }, [location.key, navType])
+  }, [location.key, location.pathname, location.search, navType])
 }
