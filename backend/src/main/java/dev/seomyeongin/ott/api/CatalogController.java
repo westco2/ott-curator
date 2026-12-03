@@ -30,9 +30,11 @@ public class CatalogController {
     private final TitleDetailQuery details;
     private final HomeRows home;
     private final ShowcaseQuery showcase;
+    private final dev.seomyeongin.ott.auth.CurrentUser currentUser;
 
     public CatalogController(ProviderRepository providers, TitleQueryRepository titles, TitleDetailQuery details,
-            HomeRows home, ShowcaseQuery showcase) {
+            HomeRows home, ShowcaseQuery showcase, dev.seomyeongin.ott.auth.CurrentUser currentUser) {
+        this.currentUser = currentUser;
         this.showcase = showcase;
         this.providers = providers;
         this.titles = titles;
@@ -59,7 +61,7 @@ public class CatalogController {
         if (!details.exists(id)) {
             throw new NotFoundException("없는 작품: " + id);
         }
-        return showcase.similar(id, 20);
+        return showcase.similar(id, 20, currentUser.idOrAnonymous());
     }
 
     /** 제목 검색 (한글 제목 · 원제 · 초성). 자동완성은 limit을 작게 */
@@ -71,7 +73,7 @@ public class CatalogController {
 
     @GetMapping("/titles/{id}")
     public TitleDetailQuery.TitleView title(@PathVariable long id) {
-        return details.find(id).orElseThrow(() -> new NotFoundException("없는 작품: " + id));
+        return details.find(id, currentUser.idOrAnonymous()).orElseThrow(() -> new NotFoundException("없는 작품: " + id));
     }
 
     /** 드라마 시즌별 평점 (TMDB 시즌 점수 + IMDb 에피소드 평균). 두 소스의 시즌 번호가 다를 수 있다. */

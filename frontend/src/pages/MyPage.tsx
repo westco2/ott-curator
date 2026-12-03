@@ -5,6 +5,8 @@ import { api, type LibraryItem } from '../api/client'
 import { ProviderLogo } from '../components/ProviderLogo'
 import { TitleCardView } from '../components/TitleCardView'
 import { useProviders } from '../components/useProviders'
+import { useAuth } from '../components/useAuth'
+import { LoginRequired } from '../components/UserMenu'
 
 type Tab = 'watchlist' | 'watched' | 'liked' | 'disliked'
 const TABS: { key: Tab; label: string; icon: typeof Heart; empty: string }[] = [
@@ -14,8 +16,16 @@ const TABS: { key: Tab; label: string; icon: typeof Heart; empty: string }[] = [
   { key: 'disliked', label: '관심 없음', icon: Ban, empty: '관심 없음으로 표시한 작품과 아주 비슷한 작품은 추천에서 내려가요.' },
 ]
 
-/** 내 목록: 구독 OTT 설정 + 보고 싶어요 · 봤어요 · 좋아요 · 관심 없음 */
+/** 내 목록: 구독 OTT 설정 + 보고 싶어요 · 봤어요 · 좋아요 · 관심 없음 + 계정 */
 export function MyPage() {
+  const { user, ready } = useAuth()
+  if (!ready) return null
+  if (!user) return <LoginRequired what="보고 싶어요 · 봤어요 · 좋아요 목록과 구독 OTT는 사람마다 따로 저장돼요." />
+  return <MyLibrary key={user.id} />
+}
+
+function MyLibrary() {
+  const { user } = useAuth()
   const library = useQuery({ queryKey: ['library'], queryFn: api.library })
   const [tab, setTab] = useState<Tab>('watchlist')
   const { byId } = useProviders()
@@ -23,7 +33,7 @@ export function MyPage() {
   return (
     <>
       <div className="page-head">
-        <h1>내 목록</h1>
+        <h1>{user?.displayName}님의 목록</h1>
       </div>
       <SubscriptionPicker />
       <div className="segmented my-tabs" role="tablist" aria-label="목록">
@@ -41,7 +51,33 @@ export function MyPage() {
             note={tab === 'watchlist' && item.watchedAt ? '다시 보기' : tab === 'watched' && item.watchedAt ? `${item.watchedAt.slice(0, 10)} 봄` : undefined} />
         ))}
       </ul>
+      <Account />
     </>
+  )
+}
+
+/** 계정: 비밀번호 바꾸기 */
+function Account() {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const change = useMutation({
+    mutationFn: () => api.changePassword(current, next),
+    onSuccess: () => {
+      setCurrent('')
+      setNext('')
+    },
+  })
+  return (
+    <section className="account" aria-labelledby="account-title">
+      <h2 id="account-title">계정</h2>
+      <form className="password-form" onSubmit={(e) => { e.preventDefault(); change.mutate() }}>
+        <input type="password" placeholder="현재 비밀번호" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required aria-label="현재 비밀번호" />
+        <input type="password" placeholder="새 비밀번호 (8자 이상)" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={8} required aria-label="새 비밀번호" />
+        <button className="secondary-button" disabled={change.isPending}>비밀번호 바꾸기</button>
+      </form>
+      {change.isSuccess && <p className="small" role="status">비밀번호를 바꿨어요.</p>}
+      {change.isError && <p className="error-text" role="alert">{change.error.message}</p>}
+    </section>
   )
 }
 

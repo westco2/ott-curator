@@ -46,12 +46,14 @@ public class SemanticSearch {
         this.hints = hints;
     }
 
-    public List<Hit> search(String query, int limit, boolean mineOnly) {
-        return search(embedder.embedQuery(query), hints.parse(query), limit, mineOnly);
+    /** userId: 관심 없음 표시와 구독 OTT를 볼 사람 (로그인 안 했으면 CurrentUser.ANONYMOUS) */
+    public List<Hit> search(String query, int limit, boolean mineOnly, long userId) {
+        return search(embedder.embedQuery(query), hints.parse(query), limit, mineOnly, userId);
     }
 
-    List<Hit> search(float[] queryVector, QueryHints.Hints h, int limit, boolean mineOnly) {
+    List<Hit> search(float[] queryVector, QueryHints.Hints h, int limit, boolean mineOnly, long userId) {
         Map<String, Object> p = new HashMap<>();
+        p.put("user", userId);
         String self = "true";
         if (h.likeTitle() != null) {
             // "기생충 같은 영화": 검색어와 그 작품 임베딩을 반씩 섞고, 그 작품 자체는 뺀다
@@ -102,11 +104,11 @@ public class SemanticSearch {
                 join title_embedding e on e.title_id = t.id
                 left join title_quality q on q.title_id = t.id
                 where t.poster_path is not null and %s and %s
-                  and not exists (select 1 from user_reaction ur where ur.title_id = t.id and ur.reaction = 'DISLIKE')
+                  and not exists (select 1 from user_reaction ur where ur.title_id = t.id and ur.user_id = :user and ur.reaction = 'DISLIKE')
                 order by score desc, t.id
                 limit :limit
                 """.formatted(personPool, type, country, genre, tag, person,
-                        mineOnly ? subscriptions.sqlFilter("t") : "true", self))
+                        mineOnly ? subscriptions.sqlFilter("t", userId) : "true", self))
                 .params(p)
                 .query((rs, i) -> similarity.put(rs.getLong(1), rs.getDouble(2))).list();
         if (similarity.isEmpty()) {

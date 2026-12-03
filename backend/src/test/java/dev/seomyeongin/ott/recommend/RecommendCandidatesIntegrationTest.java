@@ -39,14 +39,14 @@ class RecommendCandidatesIntegrationTest {
 
     @Test
     void 장르를_말하면_그_장르만_고르고_비슷한_작품_자체는_뺀다() {
-        assertThat(service.candidates(criteria(List.of("SCIFI"), List.of("인터스텔라")), List.of()))
+        assertThat(service.candidates(criteria(List.of("SCIFI"), List.of("인터스텔라")), List.of(), 1L))
                 .containsExactlyInAnyOrder(sf1, sf2, sf3);
     }
 
     @Test
     void 관심없음_좋아요_표시한_작품과_이미_보여준_작품은_빠진다() {
-        jdbc.update("insert into user_reaction (title_id, reaction) values (?, 'DISLIKE'), (?, 'LIKE')", sf1, sf2);
-        assertThat(service.candidates(criteria(List.of("SCIFI"), List.of()), List.of(sf3)))
+        jdbc.update("insert into user_reaction (user_id, title_id, reaction) values (1, ?, 'DISLIKE'), (1, ?, 'LIKE')", sf1, sf2);
+        assertThat(service.candidates(criteria(List.of("SCIFI"), List.of()), List.of(sf3), 1L))
                 .containsExactly(interstellar);
     }
 
@@ -54,15 +54,15 @@ class RecommendCandidatesIntegrationTest {
     void OTT를_말하지_않으면_구독_OTT_안에서만() {
         jdbc.update("insert into provider (id, name, display_priority, enabled) values (8, 'Netflix', 1, true)");
         jdbc.update("insert into title_provider (title_id, provider_id, monetization) values (?, 8, 'FLATRATE')", sf2);
-        jdbc.update("insert into user_subscription (provider_id) values (8)");
-        assertThat(service.candidates(criteria(List.of("SCIFI"), List.of()), List.of())).containsExactly(sf2);
+        jdbc.update("insert into user_subscription (user_id, provider_id) values (1, 8)");
+        assertThat(service.candidates(criteria(List.of("SCIFI"), List.of()), List.of(), 1L)).containsExactly(sf2);
     }
 
     @Test
     void 연도_범위() {
         RecommendCriteria c = new RecommendCriteria("MOVIE", List.of(), List.of(), List.of(), List.of(), 2016, 0,
                 List.of(), List.of(), "");
-        assertThat(service.candidates(c, List.of())).containsExactlyInAnyOrder(sf3, drama);
+        assertThat(service.candidates(c, List.of(), 1L)).containsExactlyInAnyOrder(sf3, drama);
     }
 
     private static RecommendCriteria criteria(List<String> genres, List<String> similar) {

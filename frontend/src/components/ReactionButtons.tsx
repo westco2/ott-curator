@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, Bookmark, Check, Heart } from 'lucide-react'
 import { api, type Reaction } from '../api/client'
+import { useAuth, useLoginRedirect } from './useAuth'
 
 /** 내 표시가 바뀌면 다시 불러올 것들 */
 export const PERSONAL_KEYS = [['reactions'], ['me-rows'], ['library']]
@@ -15,8 +16,10 @@ export function ReactionButtons({ id, reaction }: { id: number; reaction: Reacti
       PERSONAL_KEYS.forEach((queryKey) => client.invalidateQueries({ queryKey }))
     },
   })
+  const { user } = useAuth()
+  const toLogin = useLoginRedirect()
   const current = mutation.isPending ? mutation.variables : reaction
-  const toggle = (r: Reaction) => mutation.mutate(current === r ? null : r)
+  const toggle = (r: Reaction) => (user ? mutation.mutate(current === r ? null : r) : toLogin())
   return (
     <div className="reactions" role="group" aria-label="내 취향 표시">
       <button
@@ -50,17 +53,19 @@ export function WatchButtons({ id, inWatchlist, watchedAt }: { id: number; inWat
   }
   const list = useMutation({ mutationFn: (on: boolean) => api.watchlist(id, on), onSuccess: done })
   const seen = useMutation({ mutationFn: (on: boolean) => api.watched(id, on), onSuccess: done })
+  const { user } = useAuth()
+  const toLogin = useLoginRedirect()
   const listed = list.isPending ? list.variables : inWatchlist
   const watched = seen.isPending ? seen.variables : watchedAt != null
   return (
     <div className="reactions" role="group" aria-label="보기 기록">
-      <button className={`reaction list${listed ? ' on' : ''}`} aria-pressed={listed} onClick={() => list.mutate(!listed)}>
+      <button className={`reaction list${listed ? ' on' : ''}`} aria-pressed={listed} onClick={() => (user ? list.mutate(!listed) : toLogin())}>
         <Bookmark size={18} fill={listed ? 'currentColor' : 'none'} aria-hidden /> {watched ? '다시 보고 싶어요' : '보고 싶어요'}
       </button>
       <button
         className={`reaction seen${watched ? ' on' : ''}`}
         aria-pressed={watched}
-        onClick={() => seen.mutate(!watched)}
+        onClick={() => (user ? seen.mutate(!watched) : toLogin())}
         title={watchedAt ? `${watchedAt.slice(0, 10)}에 표시` : undefined}
       >
         <Check size={18} aria-hidden /> 봤어요

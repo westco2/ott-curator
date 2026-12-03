@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import dev.seomyeongin.ott.TestcontainersConfiguration;
 import dev.seomyeongin.ott.api.TitleDetailQuery;
 import dev.seomyeongin.ott.api.TitleQueryRepository.TitleCard;
+import dev.seomyeongin.ott.auth.AppPrincipal;
+import dev.seomyeongin.ott.auth.AppUserService;
 import dev.seomyeongin.ott.embed.Embedder;
 import dev.seomyeongin.ott.embed.Vectors;
 import dev.seomyeongin.ott.normalize.TitleNormalizer;
@@ -38,12 +41,16 @@ class PersonalIntegrationTest {
     TitleDetailQuery details;
     @Autowired
     JdbcTemplate jdbc;
+    @Autowired
+    AppUserService users;
 
     long sf1, sf2, sf3, sfNew, sfOld, sfClassic, romance1, romance2, horror1, horrorish;
 
     @BeforeEach
     void seed() {
         jdbc.execute("truncate title, provider, person, user_reaction, user_watchlist, user_watched, user_subscription cascade");
+        jdbc.update("delete from app_user where id <> 1");
+        loginAs(1);
         jdbc.update("insert into provider (id, name, logo_path, display_priority, enabled) values (8, 'Netflix', null, 1, true), (337, 'Disney Plus', null, 2, true)");
         sf1 = title(1, "인터스텔라", 2014, 1, 0.05, 0);
         sf2 = title(2, "마션", 2015, 1, 0.1, 0);
@@ -65,10 +72,10 @@ class PersonalIntegrationTest {
     void 좋아요가_3편보다_적으면_처음_고르기부터() {
         like(sf1);
         like(sf2);
-        TasteRecommender.Result r = taste.recommend(10);
+        TasteRecommender.Result r = taste.recommend(1, 10);
         assertThat(r.coldStart()).isTrue();
         assertThat(r.likeCount()).isEqualTo(2);
-        assertThat(taste.starter(10)).extracting(TitleCard::id).doesNotContain(sf1, sf2).isNotEmpty();
+        assertThat(taste.starter(1, 10)).extracting(TitleCard::id).doesNotContain(sf1, sf2).isNotEmpty();
     }
 
     @Test
@@ -76,11 +83,11 @@ class PersonalIntegrationTest {
         like(sf1);
         like(sf2);
         like(romance1);
-        jdbc.update("insert into user_watched (title_id) values (?)", sf3);      // 본 작품
-        jdbc.update("insert into user_watchlist (title_id) values (?)", sfOld);  // 이미 담은 작품
+        jdbc.update("insert into user_watched (user_id, title_id) values (1, ?)", sf3);      // 본 작품
+        jdbc.update("insert into user_watchlist (user_id, title_id) values (1, ?)", sfOld);  // 이미 담은 작품
         dislike(horror1);
 
-        TasteRecommender.Result r = taste.recommend(5);
+        TasteRecommender.Result r = taste.recommend(1, 5);
         List<Long> ids = r.picks().stream().map(p -> p.title().id()).toList();
         assertThat(r.coldStart()).isFalse();
         assertThat(ids).doesNotContain(sf1, sf2, romance1, sf3, sfOld, horror1)
@@ -98,9 +105,9 @@ class PersonalIntegrationTest {
         like(sf2);
         like(romance1);
         controller.setSubscriptions(new PersonalController.SubscriptionBody(List.of(337)));
-        assertThat(taste.recommend(10).picks()).extracting(p -> p.title().id()).containsExactly(romance2);
+        assertThat(taste.recommend(1, 10).picks()).extracting(p -> p.title().id()).containsExactly(romance2);
         controller.setSubscriptions(new PersonalController.SubscriptionBody(List.of()));
-        assertThat(taste.recommend(10).picks()).hasSizeGreaterThan(1);
+        assertThat(taste.recommend(1, 10).picks()).hasSizeGreaterThan(1);
     }
 
     @Test
@@ -117,7 +124,7 @@ class PersonalIntegrationTest {
         PersonalController.PersonalRow rewatch = rows.rows().stream().filter(r -> r.key().equals("rewatch")).findFirst().orElseThrow();
         assertThat(rewatch.items()).extracting(TitleCard::id).containsExactly(romance1);
 
-        TitleDetailQuery.TitleView view = details.find(sf1).orElseThrow();
+        TitleDetailQuery.TitleView view = details.find(sf1, 1).orElseThrow();
         assertThat(view.inWatchlist()).isTrue();
         assertThat(view.watchedAt()).isNotNull();
 
@@ -127,26 +134,26 @@ class PersonalIntegrationTest {
         assertThat(library.liked()).extracting(i -> i.title().id()).containsExactly(romance1);
 
         controller.removeWatched(sf1);
-        assertThat(details.find(sf1).orElseThrow().watchedAt()).isNull();
-        assertThat(details.find(sf1).orElseThrow().inWatchlist()).isTrue();   // 따로 지워진다
+        assertThat(details.find(sf1, 1).orElseThrow().watchedAt()).isNull();
+        assertThat(details.find(sf1, 1).orElseThrow().inWatchlist()).isTrue();   // 따로 지워진다
     }
 
     @Test
     void 뜻으로_찾기는_가까운_순서이고_검색어의_사람이나_나라가_맞으면_올라간다() {
         float[] romanceQuery = vector(0, 1, 0);
-        assertThat(semantic.search(romanceQuery, QueryHints.Hints.NONE, 2, false))
+        assertThat(semantic.search(romanceQuery, QueryHints.Hints.NONE, 2, false, 1L))
                 .extracting(h -> h.title().id()).containsExactlyInAnyOrder(romance1, romance2);
 
         jdbc.update("update title set origin_countries = '{KR}' where id = ?", sfClassic);
         QueryHints.Hints korean = new QueryHints.Hints(null, List.of("KR"), List.of(), List.of(), List.of(), List.of(), null);
-        assertThat(semantic.search(vector(1, 0, 0), korean, 1, false)).extracting(h -> h.title().id()).containsExactly(sfClassic);
+        assertThat(semantic.search(vector(1, 0, 0), korean, 1, false, 1L)).extracting(h -> h.title().id()).containsExactly(sfClassic);
 
         dislike(romance1);
-        assertThat(semantic.search(romanceQuery, QueryHints.Hints.NONE, 3, false)).extracting(h -> h.title().id())
+        assertThat(semantic.search(romanceQuery, QueryHints.Hints.NONE, 3, false, 1L)).extracting(h -> h.title().id())
                 .doesNotContain(romance1);
 
         controller.setSubscriptions(new PersonalController.SubscriptionBody(List.of(337)));
-        assertThat(semantic.search(vector(1, 0, 0), QueryHints.Hints.NONE, 5, true)).extracting(h -> h.title().id())
+        assertThat(semantic.search(vector(1, 0, 0), QueryHints.Hints.NONE, 5, true, 1L)).extracting(h -> h.title().id())
                 .containsExactly(romance2);
     }
 
@@ -173,21 +180,54 @@ class PersonalIntegrationTest {
         jdbc.update("update rating_raw set vote_count = 5000 where title_id = ?", romance1);
         QueryHints.Hints likeNotebook = hints.parse("노트북 같은 영화");
         assertThat(likeNotebook.likeTitle()).isEqualTo(romance1);
-        assertThat(semantic.search(vector(0, 0, 1), likeNotebook, 2, false)).extracting(h2 -> h2.title().id())
+        assertThat(semantic.search(vector(0, 0, 1), likeNotebook, 2, false, 1L)).extracting(h2 -> h2.title().id())
                 .doesNotContain(romance1).contains(romance2);
 
         QueryHints.Hints byPerson = hints.parse("송강호");
         // 어느 장르와도 가깝지 않은 검색어(이름만)면 그 사람이 나온 작품이 먼저
-        assertThat(semantic.search(vector(0, 0, 0), byPerson, 3, false)).extracting(h2 -> h2.title().id())
+        assertThat(semantic.search(vector(0, 0, 0), byPerson, 3, false, 1L)).extracting(h2 -> h2.title().id())
                 .containsExactlyInAnyOrder(sf1, sf2, sf3);
     }
 
+    @AfterEach
+    void logout() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void 가족_구성원마다_표시와_추천이_따로다() {
+        long sister = users.signup("sister", "동생", "password1").id();
+        like(sf1);
+        like(sf2);
+        like(romance1);
+        jdbc.update("insert into user_watchlist (user_id, title_id) values (?, ?)", sister, romance2);
+
+        loginAs(sister);
+        assertThat(taste.recommend(sister, 10).coldStart()).isTrue();          // 동생은 아직 좋아요가 없다
+        assertThat(details.find(sf1, sister).orElseThrow().reaction()).isNull();
+        assertThat(controller.library().watchlist()).extracting(i -> i.title().id()).containsExactly(romance2);
+        controller.setSubscriptions(new PersonalController.SubscriptionBody(List.of(337)));
+
+        loginAs(1);
+        assertThat(details.find(sf1, 1).orElseThrow().reaction()).isEqualTo("LIKE");
+        assertThat(controller.library().watchlist()).isEmpty();
+        assertThat(controller.subscriptions()).isEmpty();                        // 구독도 사람마다
+        assertThat(taste.recommend(1, 10).picks()).extracting(p -> p.title().id()).contains(romance2);
+    }
+
+    private void loginAs(long userId) {
+        String name = jdbc.queryForObject("select username from app_user where id = ?", String.class, userId);
+        AppPrincipal p = new AppPrincipal(userId, name, name, "x");
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.TestingAuthenticationToken(p, null, "ROLE_USER"));
+    }
+
     private void like(long id) {
-        jdbc.update("insert into user_reaction (title_id, reaction) values (?, 'LIKE')", id);
+        jdbc.update("insert into user_reaction (user_id, title_id, reaction) values (1, ?, 'LIKE')", id);
     }
 
     private void dislike(long id) {
-        jdbc.update("insert into user_reaction (title_id, reaction) values (?, 'DISLIKE')", id);
+        jdbc.update("insert into user_reaction (user_id, title_id, reaction) values (1, ?, 'DISLIKE')", id);
     }
 
     static float[] vector(double sf, double romance, double horror) {

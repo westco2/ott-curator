@@ -31,7 +31,7 @@ import dev.seomyeongin.ott.embed.Vectors;
  *   <li>다양성: MMR(λ={@value #MMR_LAMBDA})로 비슷한 작품이 연달아 나오지 않게 고른다.</li>
  *   <li>이유: 가장 가까운 ❤️ 작품과 둘이 함께 가진 태그.</li>
  * </ol>
- * 이미 ❤️ · 🚫 · 봤어요 · 보고 싶어요 표시한 작품은 뺀다 ("새로 찾기" 줄이라서. 본 작품은 "다시 볼까요?" 줄에 따로 나온다).
+ * 사람마다 따로 계산한다. 이미 ❤️ · 🚫 · 봤어요 · 보고 싶어요 표시한 작품은 뺀다 ("새로 찾기" 줄이라서. 본 작품은 "다시 볼까요?" 줄에 따로 나온다).
  * 구독 OTT를 정했으면 그 OTT 작품만.
  */
 @Service
@@ -67,8 +67,8 @@ public class TasteRecommender {
     private final TitleQueryRepository titles;
     private final Subscriptions subscriptions;
     private final Clock clock;
-    private volatile String cachedKey;
-    private volatile Result cached;
+    /** 사람마다 마지막 결과 (상태 키가 같으면 그대로) */
+    private final Map<Long, Map.Entry<String, Result>> cache = new java.util.concurrent.ConcurrentHashMap<>();
 
     @Autowired
     public TasteRecommender(JdbcClient jdbc, TitleQueryRepository titles, Subscriptions subscriptions) {
@@ -83,33 +83,33 @@ public class TasteRecommender {
     }
 
     /** 표시 · 구독 · 임베딩이 그대로면 지난 결과를 그대로 쓴다 (❤️ 30편 기준 계산에 1초 안팎) */
-    public Result recommend(int limit) {
-        String key = stateKey() + "|" + limit;
-        Result r = cached;
-        if (r != null && key.equals(cachedKey)) {
-            return r;
+    public Result recommend(long userId, int limit) {
+        String key = stateKey(userId) + "|" + limit;
+        Map.Entry<String, Result> hit = cache.get(userId);
+        if (hit != null && hit.getKey().equals(key)) {
+            return hit.getValue();
         }
-        r = compute(limit);
-        cached = r;
-        cachedKey = key;
+        Result r = compute(userId, limit);
+        cache.put(userId, Map.entry(key, r));
         return r;
     }
 
-    private String stateKey() {
+    private String stateKey(long userId) {
         return jdbc.sql("""
                 select concat_ws('/',
-                    (select count(*) || ':' || coalesce(max(created_at)::text, '') from user_reaction),
-                    (select count(*) || ':' || coalesce(max(watched_at)::text, '') from user_watched),
-                    (select count(*) || ':' || coalesce(max(created_at)::text, '') from user_watchlist),
-                    (select count(*) || ':' || coalesce(max(created_at)::text, '') from user_subscription),
+                    (select count(*) || ':' || coalesce(max(created_at)::text, '') from user_reaction where user_id = :user),
+                    (select count(*) || ':' || coalesce(max(watched_at)::text, '') from user_watched where user_id = :user),
+                    (select count(*) || ':' || coalesce(max(created_at)::text, '') from user_watchlist where user_id = :user),
+                    (select count(*) || ':' || coalesce(max(created_at)::text, '') from user_subscription where user_id = :user),
                     (select count(*) || ':' || coalesce(max(updated_at)::text, '') from title_embedding),
                     current_date)
-                """).query(String.class).single();
+                """).param("user", userId).query(String.class).single();
     }
 
-    Result compute(int limit) {
-        List<Liked> likes = liked();
-        int likeCount = jdbc.sql("select count(*) from user_reaction where reaction = 'LIKE'").query(Integer.class).single();
+    Result compute(long userId, int limit) {
+        List<Liked> likes = liked(userId);
+        int likeCount = jdbc.sql("select count(*) from user_reaction where user_id = ? and reaction = 'LIKE'").param(userId)
+                .query(Integer.class).single();
         Map<Long, String> likeTitles = likes.stream().collect(Collectors.toMap(Liked::id, Liked::title, (a, b) -> a, LinkedHashMap::new));
         if (likes.size() < MIN_LIKES) {
             return new Result(true, likeCount, List.of(), Map.of(), likeTitles);
@@ -146,8 +146,8 @@ public class TasteRecommender {
         float[] profile = profile(likes);
         List<Long> dislikes = jdbc.sql("""
                 select r.title_id from user_reaction r join title_embedding e on e.title_id = r.title_id
-                where r.reaction = 'DISLIKE' order by r.created_at desc limit 30
-                """).query(Long.class).list();
+                where r.user_id = ? and r.reaction = 'DISLIKE' order by r.created_at desc limit 30
+                """).param(userId).query(Long.class).list();
         LocalDate today = LocalDate.now(clock);
         Map<Long, Candidate> candidates = new HashMap<>();
         jdbc.sql("""
@@ -161,7 +161,7 @@ public class TasteRecommender {
                 """.formatted(
                         dislikes.isEmpty() ? "0.0"
                                 : "(select max(1 - (e.embedding <=> d.embedding)) from title_embedding d where d.title_id in (:dislikes))",
-                        eligible("t")))
+                        eligible("t", userId)))
                 .params(dislikes.isEmpty()
                         ? Map.of("profile", Vectors.literal(profile), "ids", List.copyOf(best.keySet()))
                         : Map.of("profile", Vectors.literal(profile), "ids", List.copyOf(best.keySet()), "dislikes", dislikes))
@@ -200,24 +200,24 @@ public class TasteRecommender {
     }
 
     /** 추천 대상: 포스터 · 상세가 있고, 표가 30개 이상, 아직 아무 표시도 안 했고, 구독 OTT에 있는 작품 */
-    String eligible(String t) {
+    String eligible(String t, long userId) {
         return """
                 %1$s.poster_path is not null and %1$s.detail_fetched_at is not null
                 and exists (select 1 from rating_raw r where r.title_id = %1$s.id and r.vote_count >= 30)
-                and not exists (select 1 from user_reaction x where x.title_id = %1$s.id)
-                and not exists (select 1 from user_watched x where x.title_id = %1$s.id)
-                and not exists (select 1 from user_watchlist x where x.title_id = %1$s.id)
-                and %2$s""".formatted(t, subscriptions.sqlFilter(t));
+                and not exists (select 1 from user_reaction x where x.title_id = %1$s.id and x.user_id = %3$d)
+                and not exists (select 1 from user_watched x where x.title_id = %1$s.id and x.user_id = %3$d)
+                and not exists (select 1 from user_watchlist x where x.title_id = %1$s.id and x.user_id = %3$d)
+                and %2$s""".formatted(t, subscriptions.sqlFilter(t, userId), userId);
     }
 
-    private List<Liked> liked() {
+    private List<Liked> liked(long userId) {
         OffsetDateTime now = OffsetDateTime.now(clock);
         return jdbc.sql("""
                 select r.title_id, coalesce(t.title_ko, t.original_title) as name, r.created_at, e.embedding::text as v
                 from user_reaction r join title t on t.id = r.title_id
                 join title_embedding e on e.title_id = r.title_id
-                where r.reaction = 'LIKE' order by r.created_at desc limit :max
-                """).param("max", MAX_LIKES).query((rs, i) -> {
+                where r.user_id = :user and r.reaction = 'LIKE' order by r.created_at desc limit :max
+                """).param("user", userId).param("max", MAX_LIKES).query((rs, i) -> {
             double days = Math.max(0, Duration.between(rs.getObject("created_at", OffsetDateTime.class), now).toHours() / 24.0);
             double weight = Math.max(0.4, Math.pow(0.5, days / HALF_LIFE_DAYS));
             return new Liked(rs.getLong(1), rs.getString(2), Vectors.parse(rs.getString("v")), weight);
@@ -294,7 +294,7 @@ public class TasteRecommender {
     }
 
     /** 처음 쓸 때 고를 작품: 많이 알려진 작품을 장르 · 한국/해외가 고르게 섞이게 */
-    public List<TitleCard> starter(int limit) {
+    public List<TitleCard> starter(long userId, int limit) {
         List<Long> ids = jdbc.sql("""
                 select id from (
                     select t.id, t.tmdb_popularity,
@@ -306,10 +306,10 @@ public class TasteRecommender {
                     where t.poster_path is not null and t.detail_fetched_at is not null
                       and exists (select 1 from rating_raw r where r.title_id = t.id
                                   and ((r.source = 'TMDB' and r.vote_count >= 1500) or (r.source = 'IMDB' and r.vote_count >= 30000)))
-                      and not exists (select 1 from user_reaction x where x.title_id = t.id)
+                      and not exists (select 1 from user_reaction x where x.title_id = t.id and x.user_id = :user)
                 ) x where rn <= 2
                 order by tmdb_popularity desc nulls last, id limit :limit
-                """).param("limit", limit).query(Long.class).list();
+                """).param("user", userId).param("limit", limit).query(Long.class).list();
         if (ids.isEmpty()) return List.of();
         Map<Long, TitleCard> cards = new HashMap<>();
         titles.cards("t.id in (:ids)", "t.id", Map.of("ids", ids), ids.size(), 0).forEach(c -> cards.put(c.id(), c));

@@ -1,5 +1,11 @@
 server:
   port: ${SERVER_PORT:8097}   # 8091(pantry-chef) · 8095(my-home-control)와 겹치지 않게
+  servlet:
+    session:
+      timeout: 12h
+      cookie:
+        http-only: true
+        same-site: lax
 
 spring:
   application:
@@ -24,6 +30,13 @@ spring:
       initialize-schema: always   # Spring Batch 메타 테이블 (BATCH_*)
 
 ott:
+  auth:
+    # 첫 계정(지금까지의 표시가 들어 있는 주인 계정). 비밀번호가 없으면 임시 비밀번호를 로그에 한 번 출력
+    owner-username: ${OTT_OWNER_USERNAME:owner}
+    owner-password: ${OTT_OWNER_PASSWORD:}
+    owner-name: ${OTT_OWNER_NAME:나}
+    # 가족 가입용 초대 코드. 비어 있으면 가입을 받지 않는다
+    invite-code: ${OTT_INVITE_CODE:}
   # 광고를 붙여 배포할 때 true → 비상업 라이선스 소스(IMDb 데이터셋 등)가 꺼진다
   commercial-mode: ${COMMERCIAL_MODE:false}
   admin:

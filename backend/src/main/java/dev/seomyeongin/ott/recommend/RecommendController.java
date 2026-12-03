@@ -23,8 +23,11 @@ public class RecommendController {
 
     private final RecommendService service;
 
-    public RecommendController(RecommendService service) {
+    private final dev.seomyeongin.ott.auth.CurrentUser currentUser;
+
+    public RecommendController(RecommendService service, dev.seomyeongin.ott.auth.CurrentUser currentUser) {
         this.service = service;
+        this.currentUser = currentUser;
     }
 
     @PostMapping("/chat")
@@ -35,7 +38,8 @@ public class RecommendController {
             return ResponseEntity.badRequest().body(Map.of("message", "마지막 메시지는 사용자 메시지여야 합니다"));
         }
         return ResponseEntity.ok(service.chat(request.messages(),
-                request.shownIds() == null ? List.of() : request.shownIds().stream().limit(200).toList()));
+                request.shownIds() == null ? List.of() : request.shownIds().stream().limit(200).toList(),
+                currentUser.require()));
     }
 
     @ExceptionHandler(LlmException.class)

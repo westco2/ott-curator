@@ -30,8 +30,11 @@ public class ReactionController {
     private final JdbcClient jdbc;
     private final TitleQueryRepository titles;
     private final TitleDetailQuery details;
+    private final dev.seomyeongin.ott.auth.CurrentUser currentUser;
 
-    public ReactionController(JdbcClient jdbc, TitleQueryRepository titles, TitleDetailQuery details) {
+    public ReactionController(JdbcClient jdbc, TitleQueryRepository titles, TitleDetailQuery details,
+            dev.seomyeongin.ott.auth.CurrentUser currentUser) {
+        this.currentUser = currentUser;
         this.jdbc = jdbc;
         this.titles = titles;
         this.details = details;
@@ -46,23 +49,23 @@ public class ReactionController {
             return ResponseEntity.notFound().build();
         }
         jdbc.sql("""
-                insert into user_reaction (title_id, reaction) values (?, ?)
-                on conflict (title_id) do update set reaction = excluded.reaction, created_at = now()
-                """).params(id, body.reaction().name()).update();
+                insert into user_reaction (user_id, title_id, reaction) values (?, ?, ?)
+                on conflict (user_id, title_id) do update set reaction = excluded.reaction, created_at = now()
+                """).params(currentUser.require(), id, body.reaction().name()).update();
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/titles/{id}/reaction")
     public ResponseEntity<Void> clear(@PathVariable long id) {
-        jdbc.sql("delete from user_reaction where title_id = ?").param(id).update();
+        jdbc.sql("delete from user_reaction where user_id = ? and title_id = ?").params(currentUser.require(), id).update();
         return ResponseEntity.noContent().build();
     }
 
     /** 최근에 표시한 순서 */
     @GetMapping("/reactions")
     public List<ReactedCard> list() {
-        List<Object[]> rows = jdbc.sql("select title_id, reaction from user_reaction order by created_at desc")
-                .query((rs, i) -> new Object[] { rs.getLong(1), rs.getString(2) }).list();
+        List<Object[]> rows = jdbc.sql("select title_id, reaction from user_reaction where user_id = ? order by created_at desc")
+                .param(currentUser.require()).query((rs, i) -> new Object[] { rs.getLong(1), rs.getString(2) }).list();
         if (rows.isEmpty()) {
             return List.of();
         }

@@ -94,7 +94,7 @@ class CatalogQueriesIntegrationTest {
 
     @Test
     void 상세와_시즌() {
-        TitleDetailQuery.TitleView view = details.find(squidGame).orElseThrow();
+        TitleDetailQuery.TitleView view = details.find(squidGame, 1L).orElseThrow();
         assertThat(view.titleKo()).isEqualTo("오징어 게임");
         assertThat(view.providers()).extracting(TitleDetailQuery.ProviderOffer::name).containsExactly("Netflix");
         assertThat(view.reviews()).isNull();
@@ -103,7 +103,7 @@ class CatalogQueriesIntegrationTest {
         assertThat(details.seasons(squidGame)).extracting(TitleDetailQuery.SeasonView::seasonNumber)
                 .containsExactly(0, 1, 2);
         assertThat(details.seasons(squidGame).get(1).imdbScore()).isEqualTo(8.07);
-        assertThat(details.find(999_999)).isEmpty();
+        assertThat(details.find(999_999, 1L)).isEmpty();
     }
 
     @Test
@@ -118,7 +118,7 @@ class CatalogQueriesIntegrationTest {
                 (?, 'Q179808', 'WON', 2019, 'Palme d''Or', '황금종려상', '칸 영화제')
                 """, parasite, parasite, parasite, parasite, parasite);
 
-        assertThat(details.find(parasite).orElseThrow().awards())
+        assertThat(details.find(parasite, 1L).orElseThrow().awards())
                 .extracting(a -> a.result() + " " + (a.nameKo() != null ? a.nameKo() : a.nameEn()))
                 .containsExactly("WON 아카데미 작품상", "NOMINATED 아카데미 미술상", "WON 황금종려상", "WON Gilde Film Price");
     }
@@ -136,7 +136,7 @@ class CatalogQueriesIntegrationTest {
         for (long id : List.of(movies.get(0), movies.get(1), squidGame)) {
             jdbc.update("insert into rating_raw (title_id, source, score, vote_count) values (?, 'TMDB', 7, 100)", id);
         }
-        assertThat(showcase.similar(parasite, 10)).extracting(TitleCard::id).containsExactly(movies.get(1), movies.get(0));
+        assertThat(showcase.similar(parasite, 10, 1L)).extracting(TitleCard::id).containsExactly(movies.get(1), movies.get(0));
     }
 
     @Test

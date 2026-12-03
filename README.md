@@ -85,6 +85,19 @@ API: `GET /api/genres`, `GET /api/titles?type&provider&genre&sort=POPULAR|QUALIT
 - **한줄평**: 한줄평·장점 3·단점 2·추천/비추천 대상·여론 요약. 리뷰 원문 대신 분석 결과(핵심 의견)만 넣어 원문 인용을 막는다.
   리뷰가 10개 미만이면 "리뷰 부족"으로 표시하고 줄거리·장르·태그 위주로 만든다. 한 번에 200편까지(비용 제한).
 
+## 가족 계정 (로그인)
+
+- 작품 조회 · 검색 · 둘러보기는 누구나, 표시(좋아요 · 보고 싶어요 · 봤어요) · 추천 · 내 목록은 로그인해야 한다. 모든 표시와 구독 OTT는 사람마다 따로.
+- **주인 계정**: 첫 계정(id 1)에 지금까지의 표시가 들어 있다. `.env`의 `OTT_OWNER_USERNAME` · `OTT_OWNER_PASSWORD` · `OTT_OWNER_NAME`으로 정하고,
+  비밀번호가 없으면 서버가 처음 뜰 때 임시 비밀번호를 로그에 한 번 출력한다 → 로그인 후 내 목록 > 계정에서 바꾼다.
+- **가족 가입**: `.env`에 `OTT_INVITE_CODE`를 넣으면 `/signup`에서 그 코드로 가입할 수 있다 (비어 있으면 가입 불가).
+- 세션 로그인(Spring Security 폼 로그인) + "로그인 상태 유지" 90일(DB 토큰 `persistent_logins`, 쓸 때마다 바뀌고 재사용되면 막힘),
+  비밀번호 BCrypt, 쿠키 세션이라 CSRF 방어(프런트가 `XSRF-TOKEN` 쿠키를 `X-XSRF-TOKEN` 헤더로).
+- 관리 API(`/api/admin/**`)는 그대로 관리자 Basic 인증 (가족 계정으로는 403).
+
+API: `GET /api/auth/me`, `POST /api/auth/login`(폼: username · password · remember-me), `POST /api/auth/logout`,
+`POST /api/auth/signup`, `PUT /api/auth/password`
+
 ## 개인 기능 · 추천 (Step 5) · 뜻으로 찾기 (Step 4.5)
 
 Ollama에 임베딩 모델이 필요하다: `ollama pull bge-m3`

@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.seomyeongin.ott.api.TitleDetailQuery;
+import dev.seomyeongin.ott.auth.CurrentUser;
 import dev.seomyeongin.ott.api.TitleQueryRepository;
 import dev.seomyeongin.ott.api.TitleQueryRepository.TitleCard;
 import jakarta.validation.constraints.Max;
@@ -61,9 +62,11 @@ public class PersonalController {
     private final Subscriptions subscriptions;
     private final TasteRecommender taste;
     private final SemanticSearch semantic;
+    private final CurrentUser currentUser;
 
     public PersonalController(JdbcClient jdbc, TitleDetailQuery details, TitleQueryRepository titles,
-            Subscriptions subscriptions, TasteRecommender taste, SemanticSearch semantic) {
+            Subscriptions subscriptions, TasteRecommender taste, SemanticSearch semantic, CurrentUser currentUser) {
+        this.currentUser = currentUser;
         this.jdbc = jdbc;
         this.details = details;
         this.titles = titles;
@@ -75,34 +78,34 @@ public class PersonalController {
     // ── 구독 OTT ──
     @GetMapping("/me/subscriptions")
     public List<Integer> subscriptions() {
-        return subscriptions.list();
+        return subscriptions.list(currentUser.require());
     }
 
     @PutMapping("/me/subscriptions")
     public List<Integer> setSubscriptions(@RequestBody SubscriptionBody body) {
-        return subscriptions.replace(body == null ? List.of() : body.providerIds());
+        return subscriptions.replace(currentUser.require(), body == null ? List.of() : body.providerIds());
     }
 
     // ── 보고 싶어요 · 봤어요 (서로 따로) ──
     @PutMapping("/titles/{id}/watchlist")
     public ResponseEntity<Void> addWatchlist(@PathVariable long id) {
-        return mark(id, "insert into user_watchlist (title_id) values (?) on conflict do nothing");
+        return mark(id, "insert into user_watchlist (user_id, title_id) values (?, ?) on conflict do nothing");
     }
 
     @DeleteMapping("/titles/{id}/watchlist")
     public ResponseEntity<Void> removeWatchlist(@PathVariable long id) {
-        jdbc.sql("delete from user_watchlist where title_id = ?").param(id).update();
+        jdbc.sql("delete from user_watchlist where user_id = ? and title_id = ?").params(currentUser.require(), id).update();
         return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/titles/{id}/watched")
     public ResponseEntity<Void> addWatched(@PathVariable long id) {
-        return mark(id, "insert into user_watched (title_id) values (?) on conflict (title_id) do update set watched_at = now()");
+        return mark(id, "insert into user_watched (user_id, title_id) values (?, ?) on conflict (user_id, title_id) do update set watched_at = now()");
     }
 
     @DeleteMapping("/titles/{id}/watched")
     public ResponseEntity<Void> removeWatched(@PathVariable long id) {
-        jdbc.sql("delete from user_watched where title_id = ?").param(id).update();
+        jdbc.sql("delete from user_watched where user_id = ? and title_id = ?").params(currentUser.require(), id).update();
         return ResponseEntity.noContent().build();
     }
 
@@ -110,24 +113,26 @@ public class PersonalController {
         if (!details.exists(id)) {
             return ResponseEntity.notFound().build();
         }
-        jdbc.sql(sql).param(id).update();
+        jdbc.sql(sql).params(currentUser.require(), id).update();
         return ResponseEntity.noContent().build();
     }
 
     // ── 내 목록 ──
     @GetMapping("/me/library")
     public Library library() {
+        long user = currentUser.require();
         record Row(long id, boolean inWatchlist, OffsetDateTime listedAt, OffsetDateTime watchedAt, String reaction,
                 OffsetDateTime reactedAt) {
         }
         List<Row> rows = jdbc.sql("""
                 select ids.id, w.created_at as listed_at, v.watched_at, r.reaction, r.created_at as reacted_at
-                from (select title_id as id from user_watchlist union select title_id from user_watched
-                      union select title_id from user_reaction) ids
-                left join user_watchlist w on w.title_id = ids.id
-                left join user_watched v on v.title_id = ids.id
-                left join user_reaction r on r.title_id = ids.id
-                """).query((rs, i) -> new Row(rs.getLong("id"), rs.getObject("listed_at") != null,
+                from (select title_id as id from user_watchlist where user_id = :user
+                      union select title_id from user_watched where user_id = :user
+                      union select title_id from user_reaction where user_id = :user) ids
+                left join user_watchlist w on w.title_id = ids.id and w.user_id = :user
+                left join user_watched v on v.title_id = ids.id and v.user_id = :user
+                left join user_reaction r on r.title_id = ids.id and r.user_id = :user
+                """).param("user", user).query((rs, i) -> new Row(rs.getLong("id"), rs.getObject("listed_at") != null,
                         rs.getObject("listed_at", OffsetDateTime.class), rs.getObject("watched_at", OffsetDateTime.class),
                         rs.getString("reaction"), rs.getObject("reacted_at", OffsetDateTime.class)))
                 .list();
@@ -147,11 +152,13 @@ public class PersonalController {
     // ── 홈 맨 위 개인 줄 ──
     @GetMapping("/me/rows")
     public PersonalRows rows() {
+        long user = currentUser.require();
         List<PersonalRow> rows = new ArrayList<>();
 
         // 1) 보고 싶어요 (최근 담은 순). 이미 본 작품이면 "다시 보기"
-        List<Long> listed = jdbc.sql("select title_id from user_watchlist order by created_at desc limit 40").query(Long.class).list();
-        Set<Long> watched = new HashSet<>(jdbc.sql("select title_id from user_watched").query(Long.class).list());
+        List<Long> listed = jdbc.sql("select title_id from user_watchlist where user_id = ? order by created_at desc limit 40")
+                .param(user).query(Long.class).list();
+        Set<Long> watched = new HashSet<>(jdbc.sql("select title_id from user_watched where user_id = ?").param(user).query(Long.class).list());
         if (!listed.isEmpty()) {
             List<TitleCard> items = ordered(listed);
             rows.add(new PersonalRow("watchlist", "보고 싶어요", items.size() + "편", "ROW", items, null,
@@ -159,7 +166,7 @@ public class PersonalController {
         }
 
         // 2) 나를 위한 추천 + 3) ‘○○’ 좋아하셨다면 (매일 다른 ❤️ 작품 2개)
-        TasteRecommender.Result result = taste.recommend(24);
+        TasteRecommender.Result result = taste.recommend(user, 24);
         if (!result.coldStart() && !result.picks().isEmpty()) {
             rows.add(new PersonalRow("for-you", "나를 위한 추천", "좋아요 " + result.likeCount() + "편을 바탕으로 · 매일 새로", "ROW",
                     result.picks().stream().map(TasteRecommender.Pick::title).toList(), null,
@@ -181,10 +188,11 @@ public class PersonalController {
 
         // 4) 다시 볼까요? 봤고 ❤️ 표시한 작품, 오래전에 본 것부터 (보고 싶어요에 이미 있으면 뺀다)
         List<Long> rewatch = jdbc.sql("""
-                select v.title_id from user_watched v join user_reaction r on r.title_id = v.title_id and r.reaction = 'LIKE'
-                where not exists (select 1 from user_watchlist w where w.title_id = v.title_id)
+                select v.title_id from user_watched v
+                join user_reaction r on r.title_id = v.title_id and r.user_id = v.user_id and r.reaction = 'LIKE'
+                where v.user_id = ? and not exists (select 1 from user_watchlist w where w.title_id = v.title_id and w.user_id = v.user_id)
                 order by v.watched_at limit 20
-                """).query(Long.class).list();
+                """).param(user).query(Long.class).list();
         if (!rewatch.isEmpty()) {
             rows.add(new PersonalRow("rewatch", "다시 볼까요?", "봤고 좋아요한 작품", "ROW", ordered(rewatch), null, null, null));
         }
@@ -194,7 +202,7 @@ public class PersonalController {
     /** 처음 쓸 때: ❤️ 고를 작품 */
     @GetMapping("/me/starter")
     public List<TitleCard> starter() {
-        return taste.starter(30);
+        return taste.starter(currentUser.require(), 30);
     }
 
     // ── 뜻으로 찾는 검색 ──
@@ -202,7 +210,7 @@ public class PersonalController {
     public List<SemanticSearch.Hit> semantic(@RequestParam @Size(min = 2, max = 200) String q,
             @RequestParam(defaultValue = "24") @Min(1) @Max(60) int limit,
             @RequestParam(defaultValue = "false") boolean mine) {
-        return semantic.search(q, limit, mine);
+        return semantic.search(q, limit, mine, currentUser.idOrAnonymous());
     }
 
     private Map<Long, TitleCard> cards(List<Long> ids) {

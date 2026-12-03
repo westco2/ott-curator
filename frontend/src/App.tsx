@@ -5,6 +5,9 @@ import { Logo } from './components/Logo'
 import { SearchBar } from './components/SearchBar'
 import { BrowsePage } from './pages/BrowsePage'
 import { HomePage } from './pages/HomePage'
+import { LoginPage } from './pages/LoginPage'
+import { SignupPage } from './pages/SignupPage'
+import { UserMenu } from './components/UserMenu'
 import { MyPage } from './pages/MyPage'
 import { RecommendPage } from './pages/RecommendPage'
 import { SearchPage } from './pages/SearchPage'
@@ -19,6 +22,8 @@ export default function App() {
         <Route path="search" element={<SearchPage />} />
         <Route path="recommend" element={<RecommendPage />} />
         <Route path="my" element={<MyPage />} />
+        <Route path="login" element={<LoginPage />} />
+        <Route path="signup" element={<SignupPage />} />
         <Route path="title/:id" element={<TitlePage />} />
         <Route path="*" element={<p className="notice">없는 페이지입니다.</p>} />
       </Route>
@@ -41,9 +46,9 @@ function Layout() {
             <NavLink to="/" end>홈</NavLink>
             <NavLink to="/browse">둘러보기</NavLink>
             <NavLink to="/recommend">추천받기</NavLink>
-            <NavLink to="/my">내 목록</NavLink>
           </nav>
           <SearchBar />
+          <UserMenu />
         </div>
       </header>
       <main className="app">

@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Heart, X } from 'lucide-react'
 import { useState } from 'react'
 import { api, TMDB_IMAGE } from '../api/client'
+import { Link } from 'react-router'
 import { Row } from './Row'
+import { useAuth } from './useAuth'
 
 const DISMISS_KEY = 'starter-dismissed'
 
@@ -11,15 +13,36 @@ const DISMISS_KEY = 'starter-dismissed'
  * ❤️가 3편보다 적으면 대신 "좋아하는 작품 고르기" 카드를 보여준다 (닫을 수 있음).
  */
 export function PersonalRows() {
+  const { user, ready } = useAuth()
+  if (!ready) return null
+  if (!user) return <LoginPrompt />
+  return <MyRows key={user.id} userId={user.id} />
+}
+
+/** 로그인 안 했을 때 홈에 보이는 한 줄 안내 */
+function LoginPrompt() {
+  return (
+    <section className="login-prompt">
+      <div>
+        <strong>내 취향에 맞춘 줄을 보려면 로그인하세요</strong>
+        <p className="muted small">좋아요한 작품과 비슷한 작품, 보고 싶어요 목록, 다시 볼 작품을 홈 맨 위에 모아 드려요.</p>
+      </div>
+      <Link className="primary-button" to="/login">로그인</Link>
+    </section>
+  )
+}
+
+function MyRows({ userId }: { userId: number }) {
   const rows = useQuery({ queryKey: ['me-rows'], queryFn: api.personalRows, staleTime: 60_000 })
-  const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISS_KEY) === '1')
+  const dismissKey = `${DISMISS_KEY}.${userId}`
+  const [dismissed, setDismissed] = useState(() => localStorage.getItem(dismissKey) === '1')
   if (!rows.isSuccess) return null
   const { coldStart, likeCount, minLikes } = rows.data
   return (
     <>
       {coldStart && !dismissed && (
         <Starter likeCount={likeCount} minLikes={minLikes} onClose={() => {
-          localStorage.setItem(DISMISS_KEY, '1')
+          localStorage.setItem(dismissKey, '1')
           setDismissed(true)
         }} />
       )}

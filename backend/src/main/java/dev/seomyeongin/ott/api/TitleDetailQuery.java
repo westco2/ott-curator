@@ -62,21 +62,22 @@ public class TitleDetailQuery {
             Double imdbScore, Integer imdbVotes, Integer imdbRatedEpisodes) {
     }
 
-    public Optional<TitleView> find(long id) {
+    /** userId: 좋아요 · 보고 싶어요 · 봤어요를 볼 사람 (로그인 안 했으면 0 → 모두 비어 있음) */
+    public Optional<TitleView> find(long id, long userId) {
         return jdbc.sql("""
                 select t.*, tm.score::float8 as tmdb_score, tm.vote_count as tmdb_votes,
                        im.score::float8 as imdb_score, im.vote_count as imdb_votes,
                        q.combined_pct::float8 as combined_pct, q.genre_pct::float8 as genre_pct,
                        q.quality_score::float8 as quality_score,
-                       (select reaction from user_reaction ur where ur.title_id = t.id) as reaction,
-                       exists (select 1 from user_watchlist w where w.title_id = t.id) as in_watchlist,
-                       (select watched_at from user_watched w where w.title_id = t.id) as watched_at
+                       (select reaction from user_reaction ur where ur.title_id = t.id and ur.user_id = :user) as reaction,
+                       exists (select 1 from user_watchlist w where w.title_id = t.id and w.user_id = :user) as in_watchlist,
+                       (select watched_at from user_watched w where w.title_id = t.id and w.user_id = :user) as watched_at
                 from title t
                 left join rating_raw tm on tm.title_id = t.id and tm.source = 'TMDB'
                 left join rating_raw im on im.title_id = t.id and im.source = 'IMDB'
                 left join title_quality q on q.title_id = t.id
-                where t.id = ? and t.detail_fetched_at is not null
-                """).param(id).query((rs, i) -> new TitleView(rs.getLong("id"), rs.getString("type"),
+                where t.id = :id and t.detail_fetched_at is not null
+                """).param("id", id).param("user", userId).query((rs, i) -> new TitleView(rs.getLong("id"), rs.getString("type"),
                         rs.getInt("tmdb_id"), rs.getString("imdb_id"), rs.getString("title_ko"),
                         rs.getString("original_title"), rs.getString("overview"),
                         rs.getObject("release_date", LocalDate.class), (Integer) rs.getObject("runtime_minutes"),

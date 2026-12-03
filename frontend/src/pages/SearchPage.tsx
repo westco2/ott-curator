@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { TitleCardView } from '../components/TitleCardView'
 import { useProviders } from '../components/useProviders'
+import { useAuth } from '../components/useAuth'
 
 /**
  * 검색: 제목 검색(한글 · 원제 · 초성)과 뜻으로 찾기(임베딩)를 함께 보여준다.
@@ -14,14 +15,15 @@ export function SearchPage() {
   const [params] = useSearchParams()
   const q = params.get('q')?.trim() ?? ''
   const { byId } = useProviders()
-  const subs = useQuery({ queryKey: ['subscriptions'], queryFn: api.subscriptions })
+  const { user, ready } = useAuth()
+  const subs = useQuery({ queryKey: ['subscriptions'], queryFn: api.subscriptions, enabled: user != null })
   const [mineChoice, setMine] = useState<boolean | null>(null)
   const mine = mineChoice ?? (subs.data?.length ?? 0) > 0
   const byTitle = useQuery({ queryKey: ['search', q], queryFn: () => api.search(q, 60), enabled: q.length > 0 })
   const byMeaning = useQuery({
     queryKey: ['semantic', q, mine],
     queryFn: () => api.semantic(q, mine),
-    enabled: q.length >= 2 && subs.isFetched,
+    enabled: q.length >= 2 && ready && (user == null || subs.isFetched),
     staleTime: 5 * 60_000,
   })
 

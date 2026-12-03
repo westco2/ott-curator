@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, TMDB_IMAGE, type ChatMessage, type RecommendAnswer } from '../api/client'
 import { QualityBadge } from '../components/TitleCardView'
+import { useAuth } from '../components/useAuth'
+import { LoginRequired } from '../components/UserMenu'
 
 type Turn = { role: 'user'; content: string } | { role: 'assistant'; content: string; answer?: RecommendAnswer }
 
@@ -19,10 +21,18 @@ const EXAMPLES = [
  * 채팅 추천. 대화는 이 브라우저 탭(sessionStorage)에만 남고 서버는 저장하지 않는다.
  * 이미 보여준 작품은 다음 추천에서 빼서 "더 보여줘"가 새 작품을 내놓게 한다.
  */
+/** 채팅 추천은 내 좋아요 · 구독 OTT를 쓰므로 로그인해야 한다. 대화는 사람마다 따로 저장 */
 export function RecommendPage() {
+  const { user, ready } = useAuth()
+  if (!ready) return null
+  if (!user) return <LoginRequired what="채팅 추천은 내 좋아요와 구독 OTT를 바탕으로 골라 드려서 로그인이 필요해요." />
+  return <ChatRecommend key={user.id} storeKey={`${STORE}.${user.id}`} />
+}
+
+function ChatRecommend({ storeKey }: { storeKey: string }) {
   const [turns, setTurns] = useState<Turn[]>(() => {
     try {
-      return JSON.parse(sessionStorage.getItem(STORE) ?? '[]') as Turn[]
+      return JSON.parse(sessionStorage.getItem(storeKey) ?? '[]') as Turn[]
     } catch {
       return []
     }
@@ -31,7 +41,7 @@ export function RecommendPage() {
   const end = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    sessionStorage.setItem(STORE, JSON.stringify(turns))
+    sessionStorage.setItem(storeKey, JSON.stringify(turns))
   }, [turns])
 
   const ask = useMutation({

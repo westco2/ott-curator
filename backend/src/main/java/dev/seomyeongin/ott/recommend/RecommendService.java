@@ -60,14 +60,14 @@ public class RecommendService {
         this.model = model;
     }
 
-    public Answer chat(List<Message> messages, List<Long> shownIds) {
+    public Answer chat(List<Message> messages, List<Long> shownIds, long userId) {
         RecommendPrompts.Dictionary dict = dictionary();
         RecommendCriteria criteria = llm.generate(new LlmRequest<>(model, RecommendPrompts.criteriaSystem(dict),
                 transcript(messages) + "\n\n현재 연도: " + Year.now().getValue(), RecommendCriteria.class,
                 RecommendPrompts.criteriaSchema(dict), 600));
         log.info("추천 조건: {}", criteria);
 
-        List<Long> candidateIds = candidates(criteria, shownIds == null ? List.of() : shownIds);
+        List<Long> candidateIds = candidates(criteria, shownIds == null ? List.of() : shownIds, userId);
         if (candidateIds.isEmpty()) {
             return new Answer("조건에 맞는 작품을 찾지 못했어요. 조건을 조금 넓혀서 다시 말씀해 주세요.", criteria, List.of());
         }
@@ -109,11 +109,12 @@ public class RecommendService {
      * OTT를 말하지 않았으면 구독 OTT 안에서. 이미 ❤️/🚫 표시했거나 방금 보여준 작품, 표가 너무 적은 작품은 뺀다.
      * 장르를 말했으면 그 장르가 하나는 있어야 하고, 무엇이든 조건을 말했으면 하나는 맞아야 한다.
      */
-    List<Long> candidates(RecommendCriteria c, List<Long> shownIds) {
+    List<Long> candidates(RecommendCriteria c, List<Long> shownIds, long userId) {
         Map<String, Object> p = new HashMap<>();
+        p.put("user", userId);
         List<String> where = new ArrayList<>(List.of(
                 "t.detail_fetched_at is not null", "t.poster_path is not null",
-                "not exists (select 1 from user_reaction ur where ur.title_id = t.id)",
+                "not exists (select 1 from user_reaction ur where ur.title_id = t.id and ur.user_id = :user)",
                 "exists (select 1 from rating_raw r where r.title_id = t.id and r.vote_count >= 30)"));
         if (!"ANY".equals(c.type())) {
             where.add("t.type = :type");
@@ -123,7 +124,7 @@ public class RecommendService {
             where.add("exists (select 1 from title_provider tp where tp.title_id = t.id and tp.provider_id in (:providers))");
             p.put("providers", c.providers());
         } else {
-            where.add(subscriptions.sqlFilter("t"));   // OTT를 말하지 않았으면 내 구독 OTT 안에서 (구독 설정이 없으면 전체)
+            where.add(subscriptions.sqlFilter("t", userId));   // OTT를 말하지 않았으면 내 구독 OTT 안에서 (구독 설정이 없으면 전체)
         }
         if (c.yearFrom() > 1900) {
             where.add("t.release_date >= make_date(:yearFrom, 1, 1)");
@@ -179,7 +180,7 @@ public class RecommendService {
         }
         String liked = """
                 least(4, (select count(*) from title_tag tt where tt.title_id = t.id and tt.tag_id in
-                    (select x.tag_id from title_tag x join user_reaction ur on ur.title_id = x.title_id
+                    (select x.tag_id from title_tag x join user_reaction ur on ur.title_id = x.title_id and ur.user_id = :user
                      where ur.reaction = 'LIKE')))""";
 
         List<String> gate = new ArrayList<>();

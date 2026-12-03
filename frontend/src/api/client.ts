@@ -153,24 +153,55 @@ export type RecommendCriteria = {
 }
 export type RecommendAnswer = { reply: string; criteria: RecommendCriteria; items: { title: TitleCard; reason: string }[] }
 
-async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** status로 401(로그인 필요) 등을 구분할 수 있는 오류 */
+export class ApiError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+/** 쿠키 세션이라 쓰기 요청에는 CSRF 토큰을 헤더로 함께 보낸다 (서버가 XSRF-TOKEN 쿠키로 내려준다) */
+function xsrfToken(): string | null {
+  const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
+  return m ? decodeURIComponent(m[1]) : null
+}
+
+async function ensureXsrf(): Promise<string | null> {
+  // 로그인 · 로그아웃 직후에는 토큰이 바뀌어 쿠키가 비어 있을 수 있다 → 로그인 상태 조회로 새로 받는다
+  if (!xsrfToken()) await fetch('/api/auth/me')
+  return xsrfToken()
+}
+
+async function fail(res: Response, path: string): Promise<never> {
+  const message = await res.json().then((j) => j?.message).catch(() => null)
+  throw new ApiError(message ?? `${res.status} ${path}`, res.status)
+}
+
+async function send<T>(method: string, path: string, body?: unknown, form?: URLSearchParams): Promise<T> {
+  const token = await ensureXsrf()
+  const headers: Record<string, string> = {}
+  if (token) headers['X-XSRF-TOKEN'] = token
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
   const res = await fetch(path, {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers,
+    body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
   })
-  if (!res.ok) {
-    const message = await res.json().then((j) => j?.message).catch(() => null)
-    throw new Error(message ?? `${res.status} ${path}`)
-  }
+  if (!res.ok) return fail(res, path)
   return (res.status === 204 ? undefined : res.json()) as Promise<T>
 }
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path)
-  if (!res.ok) throw new Error(`${res.status} ${path}`)
+  if (!res.ok) return fail(res, path)
   return res.json() as Promise<T>
 }
+
+export type Me = { id: number; username: string; displayName: string }
+export type MeResponse = { user: Me | null; signupOpen: boolean }
+export type SignupBody = { inviteCode: string; username: string; displayName: string; password: string }
 
 export type PersonalRows = { coldStart: boolean; likeCount: number; minLikes: number; rows: HomeRow[] }
 export type LibraryItem = { title: TitleCard; inWatchlist: boolean; watchedAt: string | null; reaction: Reaction | null; at: string }
@@ -178,6 +209,15 @@ export type Library = { watchlist: LibraryItem[]; watched: LibraryItem[]; liked:
 export type SemanticHit = { title: TitleCard; similarity: number }
 
 export const api = {
+  me: () => get<MeResponse>('/api/auth/me'),
+  login: (username: string, password: string, remember: boolean) => {
+    const form = new URLSearchParams({ username, password })
+    if (remember) form.set('remember-me', 'on')
+    return send<Me>('POST', '/api/auth/login', undefined, form)
+  },
+  logout: () => send<void>('POST', '/api/auth/logout'),
+  signup: (body: SignupBody) => send<Me>('POST', '/api/auth/signup', body),
+  changePassword: (current: string, next: string) => send<void>('PUT', '/api/auth/password', { current, next }),
   subscriptions: () => get<number[]>('/api/me/subscriptions'),
   setSubscriptions: (providerIds: number[]) => send<number[]>('PUT', '/api/me/subscriptions', { providerIds }),
   watchlist: (id: number, on: boolean) => send<void>(on ? 'PUT' : 'DELETE', `/api/titles/${id}/watchlist`),

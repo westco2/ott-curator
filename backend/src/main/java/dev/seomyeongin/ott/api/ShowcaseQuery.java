@@ -102,14 +102,14 @@ public class ShowcaseQuery {
      */
     static final double EMBED_GATE = 0.72;
 
-    public List<TitleCard> similar(long id, int limit) {
+    public List<TitleCard> similar(long id, int limit, long userId) {
         List<Long> ids = jdbc.sql("""
                 select t.id from title t left join title_quality q on q.title_id = t.id
                 left join title_embedding e on e.title_id = t.id
                 left join title_embedding src on src.title_id = :id
                 where t.id <> :id and t.type = (select type from title where id = :id)
                   and t.detail_fetched_at is not null and t.poster_path is not null
-                  and not exists (select 1 from user_reaction ur where ur.title_id = t.id and ur.reaction = 'DISLIKE')
+                  and not exists (select 1 from user_reaction ur where ur.title_id = t.id and ur.user_id = :user and ur.reaction = 'DISLIKE')
                   and exists (select 1 from rating_raw r where r.title_id = t.id and r.vote_count >= 30)
                   and (exists (select 1 from title_tag tt where tt.title_id = t.id
                                and tt.tag_id in (select tag_id from title_tag where title_id = :id))
@@ -127,7 +127,7 @@ public class ShowcaseQuery {
                   + 12 * coalesce(1 - (e.embedding <=> src.embedding), 0.5) desc,
                     t.tmdb_popularity desc nulls last, t.id
                 limit :limit
-                """).param("id", id).param("limit", limit).param("embedGate", EMBED_GATE).query(Long.class).list();
+                """).param("id", id).param("user", userId).param("limit", limit).param("embedGate", EMBED_GATE).query(Long.class).list();
         if (ids.isEmpty()) {
             return List.of();
         }
