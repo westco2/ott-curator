@@ -184,7 +184,10 @@ function ReviewSection({ r }: { r: ReviewSummary }) {
   const pct = (n: number) => (r.reviewCount ? Math.round((n / r.reviewCount) * 100) : 0)
   return (
     <section className="reviews">
-      <h2>리뷰 여론 <span className="muted small">리뷰 {r.reviewCount}개 분석</span></h2>
+      <h2>리뷰 여론 <span className="muted small">TMDB 사용자 리뷰 {r.reviewCount}개 분석</span></h2>
+      <p className="review-source muted small">
+        해외 영화 · 드라마 사이트 TMDB에 올라온 사용자 리뷰(대부분 영어)를 AI가 읽고 정리했어요. 국내 시청자 반응과는 다를 수 있어요.
+      </p>
       {r.reviewCount > 0 && (
         <div className="review-card">
           {r.positiveRatio != null && (
@@ -241,7 +244,7 @@ function ReviewSection({ r }: { r: ReviewSummary }) {
             </dl>
           )}
           <p className="muted small">
-            AI가 리뷰 분석 결과를 바탕으로 쓴 요약입니다{r.insufficientReviews ? ' · 리뷰가 적어 줄거리 위주로 작성' : ''}.
+            AI가 TMDB 사용자 리뷰 분석 결과를 바탕으로 쓴 요약입니다{r.insufficientReviews ? ' · 리뷰가 적어 줄거리 위주로 작성' : ''}.
           </p>
         </div>
       )}
