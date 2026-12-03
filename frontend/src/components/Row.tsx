@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { TMDB_IMAGE, type HomeRow } from '../api/client'
-import { ChevronLeft, ChevronRight, Heart } from 'lucide-react'
+import { TMDB_IMAGE, type HomeRow, type MissingEntry, type TitleCard } from '../api/client'
+import { ChevronLeft, ChevronRight, CircleHelp, Heart } from 'lucide-react'
 import { QualityBadge, trustedScore } from './TitleCardView'
 import { CardMarks } from './ReactionButtons'
 import { useCanHover } from './useCanHover'
@@ -82,16 +82,23 @@ export function Row({ row }: { row: HomeRow }) {
     return () => observer.disconnect()
   }, [])
 
+  // TOP 10 줄은 카드로 보여 줄 수 없는 순위에 빈 카드를 끼워 1~10위 자리를 지킨다
+  const entries: ({ t: TitleCard; i: number; rank: number } | { miss: MissingEntry; rank: number })[] = [
+    ...row.items.map((t, i) => ({ t, i, rank: row.ranks?.[i] ?? i + 1 })),
+    ...(row.missing ?? []).map((miss) => ({ miss, rank: miss.rank })),
+  ].sort((a, b) => a.rank - b.rank)
+  const count = entries.length
+
   // 아주 넓은 화면에서 작품 수(TOP 10)보다 칸이 많으면 오른쪽이 비므로, 그때는 카드를 키워 줄을 채운다
   // 작품이 화면 칸 수보다 적으면 폭을 채우도록 카드를 키우되(TOP10 9편 등), 최소 크기의 MAX_GROW배까지만.
   // 그보다 적으면(1~2편뿐인 줄) 그 크기로 왼쪽부터 채운다 — 작품 수로만 나누면 카드가 화면만큼 커진다
   const slots = Math.max(2, Math.floor((width + GAP) / (minCard(width) + GAP)))
   const fewest = Math.min(slots, Math.ceil((width + GAP) / (minCard(width) * MAX_GROW + GAP)))
-  const columns = Math.max(fewest, Math.min(slots, row.items.length))
-  const perPage = Math.min(columns, row.items.length)
+  const columns = Math.max(fewest, Math.min(slots, count))
+  const perPage = Math.min(columns, count)
   const cardWidth = width > 0 ? (width - GAP * (columns - 1)) / columns : minCard(width)
   const step = cardWidth + GAP
-  const maxStart = Math.max(0, row.items.length - perPage)
+  const maxStart = Math.max(0, count - perPage)
   const current = Math.min(start, maxStart)
 
   // 화면이 넓어져 칸이 늘면 start가 maxStart보다 클 수 있다 → 보여 줄 때는 current(잘라 낸 값)를 쓰므로 따로 맞추지 않는다
@@ -141,8 +148,8 @@ export function Row({ row }: { row: HomeRow }) {
           <span className="row-progress" aria-hidden>
             <span
               style={{
-                width: `${(perPage / row.items.length) * 100}%`,
-                left: `${(current / row.items.length) * 100}%`,
+                width: `${(perPage / count) * 100}%`,
+                left: `${(current / count) * 100}%`,
               }}
             />
           </span>
@@ -172,8 +179,29 @@ export function Row({ row }: { row: HomeRow }) {
             className={`row-track${drag || !animate ? ' dragging' : ''}`}
             style={{ transform: `translate3d(${offset}px, 0, 0)`, gap: GAP }}
           >
-            {row.items.map((t, i) => {
-              const rank = row.ranks?.[i] ?? i + 1
+            {entries.map((entry, i) => {
+              const rank = entry.rank
+              if ('miss' in entry) {
+                return (
+                  <li key={`miss-${rank}`} className="row-missing" style={{ width: cardWidth }}>
+                    <div className="row-card" title={`${entry.miss.showTitle} · ${entry.miss.reason}`}>
+                      <span className="row-poster">
+                        <span className={`rank${rank >= 10 ? ' wide' : ''}`} aria-hidden>{rank}</span>
+                        <span className="row-missing-body">
+                          <CircleHelp size={22} aria-hidden />
+                          <span>{entry.miss.reason}</span>
+                        </span>
+                      </span>
+                      <span className="row-title" lang="en">
+                        <span className="sr-only">{rank}위 </span>
+                        {entry.miss.showTitle}
+                      </span>
+                      <span className="row-meta muted">넷플릭스 제목</span>
+                    </div>
+                  </li>
+                )
+              }
+              const { t } = entry
               const visible = i >= current && i < current + perPage
               const name = t.titleKo ?? t.originalTitle ?? ''
               return (
@@ -219,12 +247,12 @@ export function Row({ row }: { row: HomeRow }) {
                       {top10 && <span className="sr-only">{rank}위 </span>}
                       {t.titleKo ?? t.originalTitle}
                     </span>
-                    {row.reasons?.[i] ? (
-                      <span className="row-reason" title={row.reasons[i] ?? undefined}>
+                    {row.reasons?.[entry.i] ? (
+                      <span className="row-reason" title={row.reasons[entry.i] ?? undefined}>
                         {row.reasonIcon === 'heart' && (
                           <><Heart className="reason-icon" size={11} fill="currentColor" aria-hidden /><span className="sr-only">좋아요한 </span></>
                         )}
-                        {row.reasons[i]}
+                        {row.reasons[entry.i]}
                       </span>
                     ) : (
                       <span className="row-meta muted">

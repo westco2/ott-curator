@@ -39,6 +39,9 @@ export interface Page<T> {
   total: number
 }
 
+/** TOP 10에 올랐지만 우리 카탈로그에 없는 작품 (넷플릭스 영어 제목) */
+export type MissingEntry = { rank: number; showTitle: string; reason: string }
+
 export type HomePage = { rows: HomeRow[]; hasMore: boolean; day: string }
 
 export interface HomeRow {
@@ -49,6 +52,8 @@ export interface HomeRow {
   items: TitleCard[]
   /** TOP10 줄의 실제 순위 (items와 같은 순서) */
   ranks: number[] | null
+  /** TOP10 줄에서 작품을 보여 줄 수 없는 순위: 그 자리에 이유를 적은 빈 카드를 끼운다 */
+  missing?: MissingEntry[] | null
   /** 개인 줄: 카드마다 이유 한 줄 (예: "♥ 기생충 · 블랙코미디") */
   reasons?: (string | null)[] | null
   /** 이유 앞 아이콘: heart = 좋아요한 작품 때문 */

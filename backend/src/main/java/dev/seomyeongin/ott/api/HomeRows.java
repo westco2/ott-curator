@@ -22,8 +22,20 @@ public class HomeRows {
     /** TOP10: 순위 숫자를 크게 보여주는 줄, ROW: 일반 줄 */
     public enum Kind { TOP10, ROW }
 
-    /** ranks: TOP10 줄에서 각 작품의 실제 순위 (연결 안 된 작품이 빠지면 1, 2, 4…처럼 건너뛸 수 있다) */
-    public record Row(String key, String title, String subtitle, Kind kind, List<TitleCard> items, List<Integer> ranks) {
+    /**
+     * ranks: TOP10 줄에서 각 작품의 실제 순위 (연결 안 된 작품이 빠지면 1, 2, 4…처럼 건너뛸 수 있다).
+     * missing: TOP10 줄에서 작품을 보여 줄 수 없는 순위 → 화면은 그 자리에 이유를 적은 빈 카드를 끼운다.
+     */
+    public record Row(String key, String title, String subtitle, Kind kind, List<TitleCard> items, List<Integer> ranks,
+            List<Missing> missing) {
+
+        Row(String key, String title, String subtitle, Kind kind, List<TitleCard> items, List<Integer> ranks) {
+            this(key, title, subtitle, kind, items, ranks, null);
+        }
+    }
+
+    /** TOP 10에 올랐지만 카드로 보여 줄 수 없는 작품 (넷플릭스 영어 제목과 이유) */
+    public record Missing(int rank, String showTitle, String reason) {
     }
 
     private record Def(String key, String title, String subtitle, String where, String orderBy) {
@@ -258,23 +270,61 @@ public class HomeRows {
         String period = PERIOD.format(week.minusDays(6)) + "~" + PERIOD.format(week);
         List<Row> rows = new ArrayList<>();
         for (String[] c : new String[][] { { "TV", "시리즈" }, { "FILMS", "영화" } }) {
-            Map<Long, Integer> rankById = new HashMap<>();
-            jdbc.sql("""
-                    select m.title_id, min(n.rank) from netflix_top10 n join netflix_title_map m using (category, show_title)
-                    where n.country = ? and n.week = ? and n.category = ? and m.title_id is not null group by m.title_id
-                    """).params(country, week, c[0]).query((rs, i) -> rankById.put(rs.getLong(1), rs.getInt(2))).list();
-            if (rankById.size() < MIN_ITEMS) {
+            record Entry(int rank, String showTitle, Long titleId, String miss) {
+            }
+            List<Entry> entries = jdbc.sql("""
+                    select n.rank, n.show_title, m.title_id, m.miss_reason
+                    from netflix_top10 n left join netflix_title_map m using (category, show_title)
+                    where n.country = ? and n.week = ? and n.category = ? order by n.rank
+                    """).params(country, week, c[0])
+                    .query((rs, i) -> new Entry(rs.getInt(1), rs.getString(2), (Long) rs.getObject(3), rs.getString(4))).list();
+            List<Long> ids = entries.stream().map(Entry::titleId).filter(java.util.Objects::nonNull).distinct().toList();
+            Map<Long, TitleCard> cards = new HashMap<>();
+            if (!ids.isEmpty()) {
+                titles.cards(BASE + " and t.id in (:ids)", "t.id", Map.of("ids", ids), ids.size(), 0)
+                        .forEach(t -> cards.put(t.id(), t));
+            }
+            List<TitleCard> items = new ArrayList<>();
+            List<Integer> ranks = new ArrayList<>();
+            List<Missing> missing = new ArrayList<>();
+            java.util.Set<Long> seenIds = new java.util.HashSet<>();
+            java.util.Set<String> seenShows = new java.util.HashSet<>();
+            for (Entry e : entries) {
+                // 같은 작품의 다른 시즌은 높은 순위(먼저 나온 것) 하나만
+                if (!seenShows.add(e.showTitle()) || e.titleId() != null && !seenIds.add(e.titleId())) {
+                    continue;
+                }
+                TitleCard card = e.titleId() == null ? null : cards.get(e.titleId());
+                if (card != null) {
+                    items.add(card);
+                    ranks.add(e.rank());
+                } else {
+                    missing.add(new Missing(e.rank(), e.showTitle(), missReason(e.titleId() != null, e.miss(), korea)));
+                }
+            }
+            if (items.size() < MIN_ITEMS) {
                 continue;
             }
-            List<TitleCard> items = titles.cards("t.id in (:ids)", "t.id", Map.of("ids", rankById.keySet()), 10, 0)
-                    .stream().sorted(java.util.Comparator.comparing(t -> rankById.get(t.id()))).toList();
             rows.add(new Row("netflix-top10-" + (korea ? "" : "us-") + c[0].toLowerCase(),
                     (korea ? "넷플릭스 " : "미국 넷플릭스 ") + c[1] + " TOP 10",
                     korea ? "넷플릭스 공식 한국 주간 순위 · " + period : "넷플릭스 공식 미국 주간 순위 · 한국에서 볼 수 있는 작품만 · " + period,
-                    Kind.TOP10, items,
-                    items.stream().map(t -> rankById.get(t.id())).toList()));
+                    Kind.TOP10, items, ranks, missing));
         }
         return rows;
+    }
+
+    /** 빈 카드에 적을 이유 */
+    static String missReason(boolean linked, String miss, boolean korea) {
+        if (linked) {
+            return "작품 정보를 받는 중이에요";
+        }
+        if ("NOT_IN_CATALOG".equals(miss)) {
+            return korea ? "TMDB에 아직 한국 넷플릭스 정보가 없어요" : "한국 넷플릭스에는 없는 작품이에요";
+        }
+        if ("NOT_ON_TMDB".equals(miss)) {
+            return "TMDB에 아직 등록되지 않은 작품이에요";
+        }
+        return "작품을 찾는 중이에요";
     }
 
     private static String any(String... codes) {

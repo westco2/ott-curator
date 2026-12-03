@@ -84,6 +84,7 @@ class CatalogQueriesIntegrationTest {
         assertThat(top.kind()).isEqualTo(HomeRows.Kind.TOP10);
         assertThat(top.subtitle()).endsWith("11/23~11/29");
         assertThat(top.ranks()).containsExactly(1, 2, 3, 4, 5, 6);            // 공식 순위 순서 (인기도 무시)
+        assertThat(top.missing()).containsExactly(new HomeRows.Missing(7, "Unknown", "작품을 찾는 중이에요"));
         assertThat(names(top.items()).getFirst()).isEqualTo("새 영화 5");
         assertThat(rows).noneMatch(r -> r.key().equals("netflix-top10-tv"));  // 5편 미만
 
@@ -105,6 +106,7 @@ class CatalogQueriesIntegrationTest {
         }
         // 미국: 1위는 한국에 없는 작품(연결 안 됨), 2~6위는 카탈로그 작품, 7위는 2위 작품의 다른 시즌(같은 제목)
         jdbc.update("insert into netflix_top10 (country, week, category, rank, show_title) values ('US', ?, 'FILMS', 1, 'US Only')", week);
+        jdbc.update("insert into netflix_title_map (category, show_title, miss_reason) values ('FILMS', 'US Only', 'NOT_IN_CATALOG')");
         for (int i = 0; i < 5; i++) {
             jdbc.update("insert into netflix_top10 (country, week, category, rank, show_title) values ('US', ?, 'FILMS', ?, ?)",
                     week, i + 2, "New Movie " + (5 - i));
@@ -117,6 +119,7 @@ class CatalogQueriesIntegrationTest {
         HomeRows.Row us = rows.stream().filter(r -> r.key().equals("netflix-top10-us-films")).findFirst().orElseThrow();
         assertThat(us.title()).isEqualTo("미국 넷플릭스 영화 TOP 10");
         assertThat(us.ranks()).containsExactly(2, 3, 4, 5, 6);                 // 1위(한국에 없음) 빠지고, 7위 시즌은 2위로 합쳐짐
+        assertThat(us.missing()).containsExactly(new HomeRows.Missing(1, "US Only", "한국 넷플릭스에는 없는 작품이에요"));   // 빈 카드 자리
         assertThat(names(us.items()).getFirst()).isEqualTo("새 영화 5");
         assertThat(keys.indexOf("netflix-top10-films")).isLessThan(keys.indexOf("new-movies"));
         assertThat(keys.indexOf("new-movies")).isLessThan(keys.indexOf("netflix-top10-us-films"));

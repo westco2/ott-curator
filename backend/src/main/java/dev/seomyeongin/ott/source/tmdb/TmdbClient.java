@@ -81,7 +81,18 @@ public class TmdbClient {
                 "include_adult", "false", "page", String.valueOf(page)), DiscoverPage.class);
     }
 
-    /** 작품 상세 + 외부 ID · 키워드 · 출연진 · OTT · 리뷰를 한 번에 */
+    /** 영어 제목 검색 (넷플릭스 TOP 10 제목은 영어라, 결과의 title/name도 영어로 받아 정확히 같은지 비교한다) */
+    public JsonNode searchEnglish(TitleType type, String query, int page) {
+        return get("/search/" + type.tmdbPath(), Map.of("query", query, "language", "en-US",
+                "include_adult", "false", "page", String.valueOf(page)), JsonNode.class);
+    }
+
+    /** 나라별로 다른 제목 (영화는 titles[], 드라마는 results[]) */
+    public JsonNode alternativeTitles(TitleType type, int tmdbId) {
+        return get("/" + type.tmdbPath() + "/" + tmdbId + "/alternative_titles", Map.of(), JsonNode.class);
+    }
+
+    /** 작품 상세 · 키워드 · 출연진 · OTT · 리뷰를 한 번에 */
     public JsonNode detail(TitleType type, int tmdbId) {
         String credits = type == TitleType.MOVIE ? "credits" : "aggregate_credits";
         return get("/" + type.tmdbPath() + "/" + tmdbId, Map.of(
