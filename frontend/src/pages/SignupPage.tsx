@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { Logo } from '../components/Logo'
 import { useResetAfterAuth } from '../components/useAuth'
-import { safeNext } from './LoginPage'
+import { safeNext } from './safeNext'
 
 /** 가족 가입: 초대 코드가 있어야 한다. 가입하면 바로 로그인 */
 export function SignupPage() {

@@ -17,6 +17,7 @@
   **리뷰 여론**(호평 비율 · 연기 / 이야기 / 연출 등 측면별 호불호 · AI 한줄평 · 이런 분께 추천).
 - **취향 추천**: 좋아요 · 봤어요 · 관심 없음 표시만으로 "나를 위한 추천", "‘○○’ 좋아하셨다면", "다시 볼까요?" 줄을 만든다.
   채팅으로 조건을 말하면 골라 주고("넷플릭스에 있는 무섭지 않은 미스터리"), 뜻으로도 찾는다("비 오는 날 보기 좋은 잔잔한 영화").
+- **제작 · 출연 · 사람**: 작품의 전체 출연 · 제작진을 모달로 보고, 사람을 누르면 그 사람 작품 중 국내 OTT에서 볼 수 있는 것만 모아 본다.
 - **모바일 앱처럼**: 홈 화면에 추가(PWA), 아래 탭, 뒤로 가기 하면 보던 스크롤 · 가로 줄 위치 그대로.
 - **사람마다 따로**: 가족 계정(초대 코드 가입)마다 표시 · 구독 OTT · 추천이 따로. 포트폴리오 방문자용 체험 계정.
 
@@ -25,6 +26,12 @@
 | ![둘러보기](docs/screenshots/browse.png) | ![상세](docs/screenshots/detail.png) |
 | **리뷰 여론** (TMDB 사용자 리뷰 AI 분석) | **모바일** |
 | ![리뷰 여론](docs/screenshots/detail-reviews.png) | <img src="docs/screenshots/mobile-home.png" width="200" alt="모바일 홈"> <img src="docs/screenshots/mobile-detail.png" width="200" alt="모바일 상세"> |
+| **제작 · 출연 전체 보기** | **사람별 작품** (국내 OTT에서 볼 수 있는 것만) |
+| ![제작 · 출연](docs/screenshots/credits.png) | ![사람](docs/screenshots/person.png) |
+
+**미국 넷플릭스 TOP 10**: 한국에서 볼 수 없는 작품은 순위 자리를 지키며 이유를 적은 카드로
+
+![미국 넷플릭스 TOP 10](docs/screenshots/top10-us.png)
 
 ## 아키텍처
 

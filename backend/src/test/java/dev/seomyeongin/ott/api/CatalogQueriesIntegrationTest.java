@@ -84,7 +84,7 @@ class CatalogQueriesIntegrationTest {
         assertThat(top.kind()).isEqualTo(HomeRows.Kind.TOP10);
         assertThat(top.subtitle()).endsWith("11/23~11/29");
         assertThat(top.ranks()).containsExactly(1, 2, 3, 4, 5, 6);            // 공식 순위 순서 (인기도 무시)
-        assertThat(top.missing()).containsExactly(new HomeRows.Missing(7, "Unknown", "작품을 찾는 중이에요"));
+        assertThat(top.missing()).containsExactly(new HomeRows.Missing(7, "Unknown", "정보 준비 중", "작품을 찾는 중이에요"));
         assertThat(names(top.items()).getFirst()).isEqualTo("새 영화 5");
         assertThat(rows).noneMatch(r -> r.key().equals("netflix-top10-tv"));  // 5편 미만
 
@@ -122,7 +122,7 @@ class CatalogQueriesIntegrationTest {
         assertThat(us.ranks()).containsExactly(2, 3, 4, 5, 6, 7);              // 1위(한국에 없음)는 빈 카드, 같은 작품의 다른 시즌도 제 순위에
         assertThat(us.seasons()).containsExactly("시즌 2", null, null, null, null, "시즌 1");
         assertThat(us.items().get(5).id()).isEqualTo(us.items().get(0).id());
-        assertThat(us.missing()).containsExactly(new HomeRows.Missing(1, "US Only", "한국 넷플릭스에는 없는 작품이에요"));   // 빈 카드 자리
+        assertThat(us.missing()).containsExactly(new HomeRows.Missing(1, "US Only", "한국 미공개", "한국 넷플릭스에는 없는 작품이에요"));   // 빈 카드 자리
         assertThat(names(us.items()).getFirst()).isEqualTo("새 영화 5");
         assertThat(keys.indexOf("netflix-top10-films")).isLessThan(keys.indexOf("new-movies"));
         assertThat(keys.indexOf("new-movies")).isLessThan(keys.indexOf("netflix-top10-us-films"));

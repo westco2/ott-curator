@@ -39,8 +39,8 @@ public class HomeRows {
     record Entry(int rank, String showTitle, String seasonTitle, Long titleId, String miss) {
     }
 
-    /** TOP 10에 올랐지만 카드로 보여 줄 수 없는 작품 (넷플릭스 영어 제목과 이유) */
-    public record Missing(int rank, String showTitle, String reason) {
+    /** TOP 10에 올랐지만 카드로 보여 줄 수 없는 작품 (넷플릭스 영어 제목, 짧은 상태, 이유) */
+    public record Missing(int rank, String showTitle, String status, String reason) {
     }
 
     private record Def(String key, String title, String subtitle, String where, String orderBy) {
@@ -301,7 +301,9 @@ public class HomeRows {
                     ranks.add(e.rank());
                     shown.add(e);
                 } else if (missingShows.add(e.showTitle())) {
-                    missing.add(new Missing(e.rank(), e.showTitle(), missReason(e.titleId() != null, e.miss(), korea)));
+                    boolean notInKorea = !korea && e.titleId() == null && "NOT_IN_CATALOG".equals(e.miss());
+                    missing.add(new Missing(e.rank(), e.showTitle(), notInKorea ? "한국 미공개" : "정보 준비 중",
+                            missReason(e.titleId() != null, e.miss(), korea)));
                 }
             }
             if (items.size() < MIN_ITEMS) {

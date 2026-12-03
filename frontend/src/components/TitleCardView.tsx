@@ -4,16 +4,10 @@ import { useCanHover } from './useCanHover'
 import { useMarks } from './useMarks'
 import { TMDB_IMAGE, type Provider, type TitleCard } from '../api/client'
 import { ProviderLogo } from './ProviderLogo'
+import { topPercent, trustedScore } from './scores'
 
 const MAX_LOGOS = 3
 
-/** 투표가 이보다 적은 평점은 보여 주지 않는다 (투표 1~2개로 10.0이 나오는 경우가 많다. TMDB 작품의 37%가 10표 미만) */
-export const MIN_VOTES = 10
-
-/** 믿을 만한 평점만: 투표가 MIN_VOTES 이상이고 0이 아닐 때 (공개 전 작품은 0.0으로 온다) */
-export function trustedScore(score: number | null | undefined, votes: number | null | undefined): number | null {
-  return score && (votes ?? 0) >= MIN_VOTES ? score : null
-}
 
 /**
  * 카드의 순위 칸: 모든 카드에 같은 자리에 나온다.
@@ -83,8 +77,6 @@ export function TitleCardView({ title, providerById, showType = true, note, dimD
   )
 }
 
-/** 품질점수 백분위 → "상위 N%"의 N (1~100) */
-export const topPercent = (pct: number) => Math.max(1, Math.round((1 - pct) * 100))
 
 /**
  * 같은 종류(영화/드라마) 안의 품질 순위. 상위 5% 이내는 금색, 15% 이내는 밝게, 50% 이내는 흐리게,

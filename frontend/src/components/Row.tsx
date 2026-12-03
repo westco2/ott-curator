@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { TMDB_IMAGE, type HomeRow, type MissingEntry, type TitleCard } from '../api/client'
-import { ChevronLeft, ChevronRight, CircleHelp, Heart } from 'lucide-react'
-import { QualityBadge, trustedScore } from './TitleCardView'
+import { ChevronLeft, ChevronRight, Heart, Info } from 'lucide-react'
+import { QualityBadge } from './TitleCardView'
+import { trustedScore } from './scores'
 import { CardMarks } from './ReactionButtons'
 import { useCanHover } from './useCanHover'
 import { useMarks } from './useMarks'
@@ -186,17 +187,21 @@ export function Row({ row }: { row: HomeRow }) {
                   <li key={`miss-${rank}`} className="row-missing" style={{ width: cardWidth }}>
                     <div className="row-card" title={`${entry.miss.showTitle} · ${entry.miss.reason}`}>
                       <span className="row-poster">
-                        <span className={`rank${rank >= 10 ? ' wide' : ''}`} aria-hidden>{rank}</span>
-                        <span className="row-missing-body">
-                          <CircleHelp size={22} aria-hidden />
-                          <span>{entry.miss.reason}</span>
+                        <span className="row-missing-art" aria-hidden>
+                          <span className="row-missing-name" lang="en">{entry.miss.showTitle}</span>
+                          <span className="row-missing-reason">{entry.miss.reason}</span>
                         </span>
+                        <span className={`rank${rank >= 10 ? ' wide' : ''}`} aria-hidden>{rank}</span>
                       </span>
                       <span className="row-title" lang="en">
                         <span className="sr-only">{rank}위 </span>
                         {entry.miss.showTitle}
                       </span>
-                      <span className="row-meta muted">넷플릭스 제목</span>
+                      <span className="row-meta muted">
+                        <Info className="reason-icon" size={11} aria-hidden />
+                        {entry.miss.status}
+                        <span className="sr-only"> · {entry.miss.reason}</span>
+                      </span>
                     </div>
                   </li>
                 )

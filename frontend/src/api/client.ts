@@ -40,7 +40,7 @@ export interface Page<T> {
 }
 
 /** TOP 10에 올랐지만 우리 카탈로그에 없는 작품 (넷플릭스 영어 제목) */
-export type MissingEntry = { rank: number; showTitle: string; reason: string }
+export type MissingEntry = { rank: number; showTitle: string; status: string; reason: string }
 
 export type HomePage = { rows: HomeRow[]; hasMore: boolean; day: string }
 
