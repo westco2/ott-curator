@@ -25,13 +25,18 @@ public class HomeRows {
     /**
      * ranks: TOP10 줄에서 각 작품의 실제 순위 (연결 안 된 작품이 빠지면 1, 2, 4…처럼 건너뛸 수 있다).
      * missing: TOP10 줄에서 작품을 보여 줄 수 없는 순위 → 화면은 그 자리에 이유를 적은 빈 카드를 끼운다.
+     * seasons: TOP10 줄에서 같은 작품의 여러 시즌이 함께 올랐을 때 카드마다 어느 시즌인지 (items와 같은 순서, 아니면 null)
      */
     public record Row(String key, String title, String subtitle, Kind kind, List<TitleCard> items, List<Integer> ranks,
-            List<Missing> missing) {
+            List<Missing> missing, List<String> seasons) {
 
         Row(String key, String title, String subtitle, Kind kind, List<TitleCard> items, List<Integer> ranks) {
-            this(key, title, subtitle, kind, items, ranks, null);
+            this(key, title, subtitle, kind, items, ranks, null, null);
         }
+    }
+
+    /** TOP 10 한 순위 (넷플릭스 제목 · 시즌 → 연결된 작품 또는 못 찾은 이유) */
+    record Entry(int rank, String showTitle, String seasonTitle, Long titleId, String miss) {
     }
 
     /** TOP 10에 올랐지만 카드로 보여 줄 수 없는 작품 (넷플릭스 영어 제목과 이유) */
@@ -270,14 +275,12 @@ public class HomeRows {
         String period = PERIOD.format(week.minusDays(6)) + "~" + PERIOD.format(week);
         List<Row> rows = new ArrayList<>();
         for (String[] c : new String[][] { { "TV", "시리즈" }, { "FILMS", "영화" } }) {
-            record Entry(int rank, String showTitle, Long titleId, String miss) {
-            }
             List<Entry> entries = jdbc.sql("""
-                    select n.rank, n.show_title, m.title_id, m.miss_reason
+                    select n.rank, n.show_title, n.season_title, m.title_id, m.miss_reason
                     from netflix_top10 n left join netflix_title_map m using (category, show_title)
                     where n.country = ? and n.week = ? and n.category = ? order by n.rank
                     """).params(country, week, c[0])
-                    .query((rs, i) -> new Entry(rs.getInt(1), rs.getString(2), (Long) rs.getObject(3), rs.getString(4))).list();
+                    .query((rs, i) -> new Entry(rs.getInt(1), rs.getString(2), rs.getString(3), (Long) rs.getObject(4), rs.getString(5))).list();
             List<Long> ids = entries.stream().map(Entry::titleId).filter(java.util.Objects::nonNull).distinct().toList();
             Map<Long, TitleCard> cards = new HashMap<>();
             if (!ids.isEmpty()) {
@@ -287,18 +290,17 @@ public class HomeRows {
             List<TitleCard> items = new ArrayList<>();
             List<Integer> ranks = new ArrayList<>();
             List<Missing> missing = new ArrayList<>();
-            java.util.Set<Long> seenIds = new java.util.HashSet<>();
-            java.util.Set<String> seenShows = new java.util.HashSet<>();
+            List<Entry> shown = new ArrayList<>();
+            java.util.Set<String> missingShows = new java.util.HashSet<>();
             for (Entry e : entries) {
                 // 같은 작품의 다른 시즌은 높은 순위(먼저 나온 것) 하나만
-                if (!seenShows.add(e.showTitle()) || e.titleId() != null && !seenIds.add(e.titleId())) {
-                    continue;
-                }
+                // 같은 작품의 여러 시즌이 함께 오르면 카드를 순위마다 보여 주고 시즌을 적는다 (아래 seasons)
                 TitleCard card = e.titleId() == null ? null : cards.get(e.titleId());
                 if (card != null) {
                     items.add(card);
                     ranks.add(e.rank());
-                } else {
+                    shown.add(e);
+                } else if (missingShows.add(e.showTitle())) {
                     missing.add(new Missing(e.rank(), e.showTitle(), missReason(e.titleId() != null, e.miss(), korea)));
                 }
             }
@@ -308,9 +310,35 @@ public class HomeRows {
             rows.add(new Row("netflix-top10-" + (korea ? "" : "us-") + c[0].toLowerCase(),
                     (korea ? "넷플릭스 " : "미국 넷플릭스 ") + c[1] + " TOP 10",
                     korea ? "넷플릭스 공식 한국 주간 순위 · " + period : "넷플릭스 공식 미국 주간 순위 · 한국에서 볼 수 있는 작품만 · " + period,
-                    Kind.TOP10, items, ranks, missing));
+                    Kind.TOP10, items, ranks, missing, seasonLabels(shown)));
         }
         return rows;
+    }
+
+    /** 같은 작품이 두 번 이상 오른 카드에만 시즌을 붙인다. 하나도 없으면 null */
+    static List<String> seasonLabels(List<Entry> shown) {
+        Map<Long, Long> count = shown.stream().collect(java.util.stream.Collectors.groupingBy(Entry::titleId, java.util.stream.Collectors.counting()));
+        if (count.values().stream().allMatch(n -> n == 1)) {
+            return null;
+        }
+        return shown.stream().map(e -> count.get(e.titleId()) > 1 ? seasonLabel(e.seasonTitle()) : null).toList();
+    }
+
+    /** "The Hunting Wives: Season 2" → "시즌 2", "…: Limited Series" → "리미티드 시리즈", "…: Part 34" → "파트 34" */
+    static String seasonLabel(String seasonTitle) {
+        if (seasonTitle == null || seasonTitle.isBlank() || seasonTitle.equals("N/A")) {
+            return null;
+        }
+        String tail = seasonTitle.contains(": ") ? seasonTitle.substring(seasonTitle.lastIndexOf(": ") + 2) : seasonTitle;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)^(season|part|volume|vol\\.)\\s*(\\d+)$").matcher(tail.strip());
+        if (m.find()) {
+            String kind = m.group(1).toLowerCase();
+            return (kind.startsWith("season") ? "시즌 " : kind.startsWith("part") ? "파트 " : "볼륨 ") + m.group(2);
+        }
+        if (tail.equalsIgnoreCase("Limited Series")) {
+            return "리미티드 시리즈";
+        }
+        return tail;
     }
 
     /** 빈 카드에 적을 이유 */

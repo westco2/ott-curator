@@ -111,14 +111,17 @@ class CatalogQueriesIntegrationTest {
             jdbc.update("insert into netflix_top10 (country, week, category, rank, show_title) values ('US', ?, 'FILMS', ?, ?)",
                     week, i + 2, "New Movie " + (5 - i));
         }
-        jdbc.update("insert into netflix_top10 (country, week, category, rank, show_title, season_title) values ('US', ?, 'FILMS', 7, 'New Movie 5', 'S1')", week);
+        jdbc.update("insert into netflix_top10 (country, week, category, rank, show_title, season_title) values ('US', ?, 'FILMS', 7, 'New Movie 5', 'New Movie 5: Season 1')", week);
+        jdbc.update("update netflix_top10 set season_title = 'New Movie 5: Season 2' where country = 'US' and rank = 2");
 
         home.evict();
         List<HomeRows.Row> rows = home.rows();
         List<String> keys = rows.stream().map(HomeRows.Row::key).toList();
         HomeRows.Row us = rows.stream().filter(r -> r.key().equals("netflix-top10-us-films")).findFirst().orElseThrow();
         assertThat(us.title()).isEqualTo("미국 넷플릭스 영화 TOP 10");
-        assertThat(us.ranks()).containsExactly(2, 3, 4, 5, 6);                 // 1위(한국에 없음) 빠지고, 7위 시즌은 2위로 합쳐짐
+        assertThat(us.ranks()).containsExactly(2, 3, 4, 5, 6, 7);              // 1위(한국에 없음)는 빈 카드, 같은 작품의 다른 시즌도 제 순위에
+        assertThat(us.seasons()).containsExactly("시즌 2", null, null, null, null, "시즌 1");
+        assertThat(us.items().get(5).id()).isEqualTo(us.items().get(0).id());
         assertThat(us.missing()).containsExactly(new HomeRows.Missing(1, "US Only", "한국 넷플릭스에는 없는 작품이에요"));   // 빈 카드 자리
         assertThat(names(us.items()).getFirst()).isEqualTo("새 영화 5");
         assertThat(keys.indexOf("netflix-top10-films")).isLessThan(keys.indexOf("new-movies"));
@@ -195,6 +198,16 @@ class CatalogQueriesIntegrationTest {
         jdbc.update("update title_provider set first_seen_at = now() - interval '1 days'");   // 첫 수집 직후: 전부 첫날
         home.evict();
         assertThat(home.rows()).noneMatch(r -> r.key().equals("new-on-ott"));
+    }
+
+    @Test
+    void 시즌_이름() {
+        assertThat(HomeRows.seasonLabel("The Hunting Wives: Season 2")).isEqualTo("시즌 2");
+        assertThat(HomeRows.seasonLabel("Nine to Six: Season1")).isEqualTo("시즌 1");
+        assertThat(HomeRows.seasonLabel("I am Solo: Part 34")).isEqualTo("파트 34");
+        assertThat(HomeRows.seasonLabel("Dead-End Job: Limited Series")).isEqualTo("리미티드 시리즈");
+        assertThat(HomeRows.seasonLabel("Raw: November 23, 2026")).isEqualTo("November 23, 2026");
+        assertThat(HomeRows.seasonLabel("N/A")).isNull();
     }
 
     @Test

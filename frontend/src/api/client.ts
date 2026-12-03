@@ -54,6 +54,8 @@ export interface HomeRow {
   ranks: number[] | null
   /** TOP10 줄에서 작품을 보여 줄 수 없는 순위: 그 자리에 이유를 적은 빈 카드를 끼운다 */
   missing?: MissingEntry[] | null
+  /** TOP10 줄에서 같은 작품의 여러 시즌이 함께 올랐을 때 카드마다 시즌 (items와 같은 순서) */
+  seasons?: (string | null)[] | null
   /** 개인 줄: 카드마다 이유 한 줄 (예: "♥ 기생충 · 블랙코미디") */
   reasons?: (string | null)[] | null
   /** 이유 앞 아이콘: heart = 좋아요한 작품 때문 */

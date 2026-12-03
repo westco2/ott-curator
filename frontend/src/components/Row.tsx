@@ -202,11 +202,12 @@ export function Row({ row }: { row: HomeRow }) {
                 )
               }
               const { t } = entry
+              const season = row.seasons?.[entry.i]
               const visible = i >= current && i < current + perPage
               const name = t.titleKo ?? t.originalTitle ?? ''
               return (
                 <li
-                  key={t.id}
+                  key={`${t.id}-${rank}`}
                   className={marks.disliked.has(t.id) ? 'is-disliked' : undefined}
                   style={{ width: cardWidth }}
                   onFocus={() => {
@@ -224,6 +225,7 @@ export function Row({ row }: { row: HomeRow }) {
                   >
                     <span className="row-poster">
                       {top10 && <span className={`rank${rank >= 10 ? ' wide' : ''}`} aria-hidden>{rank}</span>}
+                      {season && <span className="row-season" aria-hidden>{season}</span>}
                       {t.posterPath && (
                         <img src={`${TMDB_IMAGE}/w342${t.posterPath}`} alt="" loading="lazy" draggable={false} />
                       )}
@@ -246,6 +248,7 @@ export function Row({ row }: { row: HomeRow }) {
                     <span className="row-title">
                       {top10 && <span className="sr-only">{rank}위 </span>}
                       {t.titleKo ?? t.originalTitle}
+                      {season && <span className="sr-only"> {season}</span>}
                     </span>
                     {row.reasons?.[entry.i] ? (
                       <span className="row-reason" title={row.reasons[entry.i] ?? undefined}>
