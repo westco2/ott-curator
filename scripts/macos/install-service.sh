@@ -28,7 +28,8 @@ echo "2/6 백엔드 빌드"
 JAR=$(ls $ROOT/backend/build/libs/*.jar | grep -v -- '-plain.jar' | head -1)
 
 echo "3/6 화면 빌드"
-(cd $ROOT/frontend && npm ci --no-fund --no-audit --silent && npm run build --silent >/dev/null)
+# node_modules가 있으면 지우지 않는다 (npm ci는 지우고 다시 깔아서 켜 둔 개발 서버가 깨진다)
+(cd $ROOT/frontend && { [[ -d node_modules ]] || npm ci --no-fund --no-audit --silent; } && npm run build --silent >/dev/null)
 
 echo "4/6 배포 파일 복사 ($APP)"
 mkdir -p "$APP" $LOGDIR ~/Library/LaunchAgents
