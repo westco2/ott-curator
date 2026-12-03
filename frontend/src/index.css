@@ -474,11 +474,27 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
 .starter-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 6px 6px; font-size: 12px; text-align: left;
   background: linear-gradient(transparent, rgb(0 0 0 / .85)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.subs { margin-bottom: 24px; }
-.subs h2 { font-size: 17px; margin: 0 0 4px; }
-.subs .filter-line { margin-top: 10px; }
-.my-tabs { margin-bottom: 16px; flex-wrap: wrap; }
-.my-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.subs { display: grid; gap: 12px; margin-bottom: 24px; padding: 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel); }
+.subs-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.subs h2 { font-size: 15px; margin: 0; }
+.subs p { margin: 0; }
+.subs .ott-check { box-shadow: 0 0 0 2px var(--panel); }
+.subs .ott-pick.active { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+/* 내 목록 탭: 둘러보기 종류 탭과 같은 밑줄 탭 + 개수 */
+.my-tabs-wrap { margin-bottom: 14px; }
+.my-tabs { overflow-x: auto; scrollbar-width: none; }
+.my-tabs::-webkit-scrollbar { display: none; }
+.my-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.tab-count { min-width: 20px; padding: 1px 6px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.5; text-align: center;
+  background: var(--panel); color: var(--muted); }
+.my-tabs button.active .tab-count { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
+.empty-hint { margin: 8px 0 24px; padding: 28px 16px; text-align: center; border: 1px dashed var(--border); border-radius: 12px; font-size: 14px; }
+@media (max-width: 600px) {
+  .my-tabs { gap: 14px; }
+  .my-tabs button { font-size: 14px; }
+  .my-tabs button svg { display: none; }   /* 휴대폰은 탭 4개가 한 화면에 들어오게 아이콘을 뺀다 */
+  .subs { padding: 14px; }
+}
 
 .search-section { margin-bottom: 36px; }
 .search-section h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; margin: 0 0 6px; }
@@ -588,7 +604,7 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
 .sort-select:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .sort-select option { color: #000; }
 
-.scroll-row { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px;
+.scroll-row { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 7px; margin: -7px;  /* 선택 테두리 · 체크가 잘리지 않을 여유 */
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); padding-right: 32px; }
 .scroll-row::-webkit-scrollbar { display: none; }
 .scroll-row > * { flex: none; }
@@ -619,3 +635,4 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
   .scroll-row { margin-right: calc(-1 * var(--gutter)); }   /* 휴대폰은 화면 끝까지 밀리게 */
   .ott-pick img, .ott-pick .logo-badge { width: 36px; height: 36px; }
 }
+.grid.loading { opacity: .5; transition: opacity .2s; }

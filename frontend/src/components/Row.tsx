@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { TMDB_IMAGE, type HomeRow } from '../api/client'
 import { ChevronLeft, ChevronRight, Heart } from 'lucide-react'
 import { QualityBadge } from './TitleCardView'
@@ -7,6 +7,16 @@ import { ProviderLogo } from './ProviderLogo'
 import { useProviders } from './useProviders'
 
 const GAP = 12
+/** (주소 기록 key, 줄 key) → 맨 왼쪽 카드 번호. 뒤로 가기로 같은 기록에 돌아오면 이어지고, 홈을 새로 누르면 새 기록이라 처음부터 */
+const rowPositions = new Map<string, number>()
+/** 마지막으로 잰 줄 너비 (모든 줄이 같은 너비) */
+let lastWidth = 0
+/**
+ * 줄 key → 실제로 그려진 높이. 화면 밖 줄은 CSS(content-visibility)로 그리기를 미루고 임시 높이로 자리만 잡는데,
+ * 임시 높이가 실제와 다르면 뒤로 와서 맞춘 스크롤이 줄이 그려질 때마다 밀린다 (휴대폰은 줄이 낮아 차이가 컸다).
+ * 한 번 그려진 줄은 그 높이를 기억해 두고 다음부터 자리 잡을 때 쓴다.
+ */
+const rowHeights = new Map<string, number>()
 /** 카드 최소 너비: 좁은 화면에서는 작게 해서 한 화면에 3장 이상, 아주 넓은 화면에서는 조금 크게 */
 const minCard = (width: number) => (width < 600 ? 104 : width < 1600 ? 150 : 180)
 
@@ -17,17 +27,52 @@ const minCard = (width: number) => (width < 600 ? 104 : width < 1600 ? 150 : 180
  */
 export function Row({ row }: { row: HomeRow }) {
   const viewport = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
-  /** 화면 맨 왼쪽에 보이는 카드 번호 */
-  const [start, setStart] = useState(0)
+  const section = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const el = section.current
+    if (!el) return
+    const observer = new ResizeObserver(() => {
+      // 실제로 그려졌을 때만 기억한다 (그리기를 미룬 줄은 안쪽 내용 높이가 0)
+      if (el.querySelector('.row-track')?.getBoundingClientRect().height) rowHeights.set(row.key, Math.round(el.getBoundingClientRect().height))
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [row.key])
+  // 처음 그릴 때부터 실제 너비로 카드 크기를 정한다 (0으로 시작하면 너비를 잰 뒤 줄 높이가 바뀌어, 뒤로 와서 맞춘 스크롤이 밀린다)
+  const [width, setWidth] = useState(lastWidth)
+  /** 화면 맨 왼쪽에 보이는 카드 번호. 상세에 갔다가 뒤로 오면 그 자리로 돌아오게 줄마다 기억해 둔다 */
+  const memoryKey = `${useLocation().key}:${row.key}`
+  const [start, setStartState] = useState(() => rowPositions.get(memoryKey) ?? 0)
+  /**
+   * 미끄러지는 움직임은 사용자가 넘길 때만 보여 준다. 뒤로 와서 위치를 되찾을 때 · 홈을 다시 눌러 처음으로 돌아갈 때 ·
+   * 화면 크기가 바뀔 때는 움직임 없이 바로 그 자리에 놓는다 (안 그러면 줄마다 제자리를 찾아 미끄러진다)
+   */
+  const [animate, setAnimate] = useState(false)
+  const setStart = (next: number) => {
+    rowPositions.set(memoryKey, next)
+    setAnimate(true)
+    setStartState(next)
+  }
+  // 홈에서 홈을 다시 누르면 화면은 그대로 남고 기록만 새로 생기므로, 그 기록에 맞는 위치(처음)로 맞춘다
+  const [shownKey, setShownKey] = useState(memoryKey)
+  if (shownKey !== memoryKey) {
+    setShownKey(memoryKey)
+    setAnimate(false)
+    setStartState(rowPositions.get(memoryKey) ?? 0)
+  }
   const [drag, setDrag] = useState<{ startX: number; dx: number } | null>(null)
   const moved = useRef(false)
 
   useLayoutEffect(() => {
     const el = viewport.current
     if (!el) return
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    const observer = new ResizeObserver(([entry]) => {
+      setAnimate(false)
+      lastWidth = entry.contentRect.width
+      setWidth(entry.contentRect.width)
+    })
     observer.observe(el)
+    lastWidth = el.clientWidth
     setWidth(el.clientWidth)
     return () => observer.disconnect()
   }, [])
@@ -40,7 +85,7 @@ export function Row({ row }: { row: HomeRow }) {
   const current = Math.min(start, maxStart)
 
   useEffect(() => {
-    if (start > maxStart) setStart(maxStart)
+    if (start > maxStart) setStartState(maxStart)
   }, [start, maxStart])
 
   const go = (next: number) => setStart(Math.max(0, Math.min(maxStart, next)))
@@ -77,7 +122,8 @@ export function Row({ row }: { row: HomeRow }) {
   }
 
   return (
-    <section className="row" aria-labelledby={`row-${row.key}`}>
+    <section className="row" ref={section} aria-labelledby={`row-${row.key}`}
+      style={rowHeights.has(row.key) ? { containIntrinsicSize: `auto ${rowHeights.get(row.key)}px` } : undefined}>
       <header className="row-head">
         <h2 id={`row-${row.key}`}>{row.title}</h2>
         {row.subtitle && <span className="muted">{row.subtitle}</span>}
@@ -113,7 +159,7 @@ export function Row({ row }: { row: HomeRow }) {
           }}
         >
           <ol
-            className={`row-track${drag ? ' dragging' : ''}`}
+            className={`row-track${drag || !animate ? ' dragging' : ''}`}
             style={{ transform: `translate3d(${offset}px, 0, 0)`, gap: GAP }}
           >
             {row.items.map((t, i) => {

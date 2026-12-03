@@ -32,19 +32,24 @@ function MyLibrary() {
   const items: LibraryItem[] = library.data?.[tab] ?? []
   return (
     <>
-      <div className="page-head">
-        <h1>{user?.displayName}님의 목록</h1>
-      </div>
+      <h1 className="browse-title">{user?.displayName}님의 목록</h1>
       <SubscriptionPicker />
-      <div className="segmented my-tabs" role="tablist" aria-label="목록">
-        {TABS.map(({ key, label, icon: Icon }) => (
-          <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>
-            <Icon size={16} aria-hidden /> {label} <span className="muted">{library.data?.[key].length ?? ''}</span>
-          </button>
-        ))}
+      <div className="bf-top my-tabs-wrap">
+        <div className="type-tabs my-tabs" role="tablist" aria-label="목록">
+          {TABS.map(({ key, label, icon: Icon }) => (
+            <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : undefined} onClick={() => setTab(key)}>
+              <Icon size={15} aria-hidden /> {label}
+              {library.isSuccess && <span className="tab-count">{library.data[key].length}</span>}
+            </button>
+          ))}
+        </div>
       </div>
       {library.isError && <p className="notice">목록을 불러오지 못했습니다.</p>}
-      {library.isSuccess && items.length === 0 && <p className="notice">{TABS.find((t) => t.key === tab)!.empty}</p>}
+      {library.isSuccess && (
+        items.length === 0
+          ? <p className="empty-hint muted">{TABS.find((t) => t.key === tab)!.empty}</p>
+          : <div className="result-line"><p><strong>{items.length.toLocaleString()}편</strong></p></div>
+      )}
       <ul className="grid">
         {items.map((item) => (
           <TitleCardView key={item.title.id} title={item.title} providerById={byId}
@@ -102,19 +107,25 @@ function SubscriptionPicker() {
   }
   return (
     <section className="subs" aria-labelledby="subs-title">
-      <h2 id="subs-title">구독 중인 OTT</h2>
-      <p className="muted small">
-        {selected.size === 0
-          ? '아직 고르지 않아 모든 OTT에서 추천해요. 구독 중인 OTT를 고르면 볼 수 있는 작품만 추천해요.'
-          : `${selected.size}곳에서 볼 수 있는 작품만 추천해요 (나를 위한 추천 · 채팅 추천 · 뜻으로 찾기).`}
-      </p>
-      <div className="filter-line" role="group" aria-label="구독 중인 OTT">
-        {providers.map((p) => (
-          <button key={p.id} className={`ott-chip${selected.has(p.id) ? ' active' : ''}`} aria-pressed={selected.has(p.id)}
-            aria-label={p.name} title={p.name} onClick={() => toggle(p.id)}>
-            {p.logoPath || p.id === 97 ? <ProviderLogo id={p.id} name={p.name} logoPath={p.logoPath} size="w92" decorative /> : p.name}
-          </button>
-        ))}
+      <div className="subs-head">
+        <h2 id="subs-title">구독 중인 OTT</h2>
+        <p className="muted small">
+          {selected.size === 0
+            ? '고르지 않으면 모든 OTT에서 추천해요'
+            : `${selected.size}곳에서 볼 수 있는 작품만 추천해요`}
+        </p>
+      </div>
+      <div className="scroll-row ott-row" role="group" aria-label="구독 중인 OTT">
+        {providers.map((p) => {
+          const on = selected.has(p.id)
+          return (
+            <button key={p.id} className={`ott-pick${on ? ' active' : ''}${selected.size > 0 && !on ? ' dim' : ''}`} aria-pressed={on}
+              aria-label={p.name} title={p.name} onClick={() => toggle(p.id)}>
+              {p.logoPath || p.id === 97 ? <ProviderLogo id={p.id} name={p.name} logoPath={p.logoPath} size="w92" decorative /> : p.name}
+              {on && <span className="ott-check" aria-hidden><Check size={11} strokeWidth={3.5} /></span>}
+            </button>
+          )
+        })}
       </div>
       {save.isError && <p className="error-text">저장하지 못했어요</p>}
     </section>

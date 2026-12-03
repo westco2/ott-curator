@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { api, type Sort, type TitleType } from '../api/client'
 import { TitleCardView } from '../components/TitleCardView'
@@ -27,6 +27,8 @@ export function BrowsePage() {
     queryFn: ({ pageParam }) => api.titles({ type, provider, genre, sort, page: pageParam }),
     initialPageParam: 0,
     getNextPageParam: (last) => ((last.page + 1) * last.size < last.total ? last.page + 1 : undefined),
+    // 필터를 바꾸는 동안 이전 목록을 남겨 둬서 화면이 비었다가 맨 위로 튀지 않게
+    placeholderData: keepPreviousData,
   })
   const items = titles.data?.pages.flatMap((p) => p.items) ?? []
   const total = titles.data?.pages[0]?.total ?? 0
@@ -101,7 +103,7 @@ export function BrowsePage() {
       </div>
 
       {titles.isError && <p className="notice">목록을 불러오지 못했습니다. 백엔드(8097)가 켜져 있는지 확인하세요.</p>}
-      <ul className="grid">
+      <ul className={`grid${titles.isPlaceholderData ? ' loading' : ''}`}>
         {items.map((t) => (
           <TitleCardView key={t.id} title={t} providerById={byId} showType={!type} />
         ))}
