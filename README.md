@@ -1,33 +1,101 @@
 # 오늘 뭐 볼까?
 
-OTT(넷플릭스·티빙·웨이브·쿠팡플레이·디즈니+ 등) 작품을 한 곳에서 보고, 평점과 리뷰를 분석해 선호 표시 기반으로 추천하는 개인용 사이트.
+[![CI](https://github.com/westco2/ott-curator/actions/workflows/ci.yml/badge.svg)](https://github.com/westco2/ott-curator/actions/workflows/ci.yml)
 
-> 저장소 · 폴더 · 패키지 이름(`ott-curator`, `ott-curator-api`, `ott-curator-web`)은 예전 이름 그대로 둔다.
-> 화면에 보이는 사이트 이름만 "오늘 뭐 볼까?"이다.
+국내 OTT 8곳(넷플릭스 · 티빙 · 웨이브 · 쿠팡플레이 · 디즈니+ 등)의 작품 **3.5만 편**을 한 곳에서 찾고,
+사용자 리뷰 **1.7만 개**를 로컬 LLM으로 분석한 여론과 내 좋아요를 바탕으로 "오늘 볼 작품"을 골라 주는 개인용 사이트.
 
-- 설계: [docs/DESIGN.md](docs/DESIGN.md)
-- 스택: Spring Boot 4.2 (Java 21) + Spring Batch 6 · React 19 + TypeScript (Vite) · PostgreSQL 17 + pgvector
+맥미니 한 대에서 수집 배치 · API · LLM · DB를 모두 돌리고, 가족은 Tailscale로 휴대폰 홈 화면 앱(PWA)처럼 쓴다.
 
-## 화면
+![홈](docs/screenshots/home.png)
 
-| 홈 | 둘러보기 |
+## 주요 기능
+
+- **홈**: 넷플릭스 공식 한국 주간 TOP 10, 새로 나온 · OTT에 새로 들어온 작품, 그리고 "숨은 명작" · "타임슬립 · 회귀" 같은 주제 줄이 매일 바뀐다.
+- **둘러보기 · 검색**: OTT · 장르 · 종류 필터와 인기 / 평점 / 최신 정렬. 띄어쓰기 · 원제 · 초성(`ㄱㅅㅊ` → 기생충)으로 찾는다.
+- **작품 상세**: TMDB · IMDb 평점과 투표 수로 보정한 순위("드라마 중 상위 12%"), 드라마 시즌별 평점 차트, 수상 기록,
+  **리뷰 여론**(호평 비율 · 연기 / 이야기 / 연출 등 측면별 호불호 · AI 한줄평 · 이런 분께 추천).
+- **취향 추천**: 좋아요 · 봤어요 · 관심 없음 표시만으로 "나를 위한 추천", "‘○○’ 좋아하셨다면", "다시 볼까요?" 줄을 만든다.
+  채팅으로 조건을 말하면 골라 주고("넷플릭스에 있는 무섭지 않은 미스터리"), 뜻으로도 찾는다("비 오는 날 보기 좋은 잔잔한 영화").
+- **모바일 앱처럼**: 홈 화면에 추가(PWA), 아래 탭, 뒤로 가기 하면 보던 스크롤 · 가로 줄 위치 그대로.
+- **사람마다 따로**: 가족 계정(초대 코드 가입)마다 표시 · 구독 OTT · 추천이 따로. 포트폴리오 방문자용 체험 계정.
+
+| 둘러보기 | 작품 상세 |
 |---|---|
-| ![홈](docs/screenshots/home.png) | ![둘러보기](docs/screenshots/browse.png) |
-| **상세** | **리뷰 여론 (TMDB 사용자 리뷰 AI 분석)** |
-| ![상세](docs/screenshots/detail.png) | ![리뷰 여론](docs/screenshots/detail-reviews.png) |
+| ![둘러보기](docs/screenshots/browse.png) | ![상세](docs/screenshots/detail.png) |
+| **리뷰 여론** (TMDB 사용자 리뷰 AI 분석) | **모바일** |
+| ![리뷰 여론](docs/screenshots/detail-reviews.png) | <img src="docs/screenshots/mobile-home.png" width="200" alt="모바일 홈"> <img src="docs/screenshots/mobile-detail.png" width="200" alt="모바일 상세"> |
 
-<p><img src="docs/screenshots/mobile-home.png" width="260" alt="모바일 홈"> <img src="docs/screenshots/mobile-detail.png" width="260" alt="모바일 상세"></p>
+## 아키텍처
 
-모바일은 홈 화면에 추가해 앱처럼 쓸 수 있다 (PWA).
+```mermaid
+flowchart LR
+  subgraph SRC["외부 데이터"]
+    TMDB["TMDB API<br/>작품 · OTT · 리뷰"]
+    IMDB["IMDb 데이터셋<br/>평점 · 에피소드"]
+    NF["넷플릭스 TOP 10"]
+    WD["위키데이터<br/>수상 기록"]
+  end
+  subgraph MAC["맥미니 (launchd 상시 운영)"]
+    BATCH["Spring Batch 잡 (매일 새벽)<br/>수집 → 정규화 → 리뷰 분석 → 한줄평 → 임베딩"]
+    API["Spring Boot API<br/>+ React 화면 제공"]
+    DB[("PostgreSQL 17<br/>pgvector · pg_trgm")]
+    LLM["Ollama 로컬 LLM<br/>Gemma 4 · Qwen · bge-m3"]
+  end
+  CLAUDE["Claude API<br/>(선택: 한줄평 · 재판정)"]
+  WEB["React 19 SPA · PWA"]
+  SRC --> BATCH --> DB
+  BATCH <--> LLM
+  BATCH -.-> CLAUDE
+  API <--> DB
+  API <--> LLM
+  WEB -- "Tailscale" --> API
+```
+
+| 영역 | 사용 기술 |
+|---|---|
+| 백엔드 | Java 21 · Spring Boot 4.2 · Spring Batch 6 · Spring Security (세션 + 로그인 유지 + CSRF) · JdbcClient · Flyway |
+| DB | PostgreSQL 17 · pgvector(임베딩 근접 검색) · pg_trgm(제목 유사도 검색) |
+| AI | Ollama(Gemma 4 26B 리뷰 분류 · Qwen 재판정 · bge-m3 임베딩) · Claude API(선택) |
+| 프런트엔드 | React 19 · TypeScript · Vite · TanStack Query · React Router |
+| 테스트 · 운영 | JUnit + Testcontainers(실제 Postgres) · Playwright(PC · 모바일) · GitHub Actions · launchd · Tailscale |
+
+## 기술적으로 고민한 것
+
+- **평점을 믿을 수 있게**: 투표 2개로 10점인 작품이 위로 오는 문제. 소스 · 영화/드라마별로 투표 수 보정(Bayesian) → 백분위 →
+  투표 신뢰도로 가중 평균해 "같은 종류 중 상위 N%"로 보여 주고, 투표 10개 미만 점수는 화면에서 숨긴다.
+- **리뷰 1.7만 개를 API 비용 없이**: 로컬 Gemma가 5개씩 묶어 분류하고, 확신도 0.85 미만만 **다른 계열 모델(Qwen)이 몰아서 재판정**한다
+  (같은 모델에게 다시 물으면 같은 실수를 반복한다는 사전 실험 결과). 한줄평에는 리뷰 원문 대신 분석 결과만 넣어 원문 인용을 막는다.
+  긴 배치는 Spring Batch로 끊겨도 이어서 돌릴 수 있게 했다.
+- **추천 이유가 보이게**: 좋아요한 작품마다 임베딩이 가까운 작품을 모아 관련도 · 취향 · 품질 · 신선도로 점수를 매기고,
+  관심 없음과 아주 비슷하면 감점, MMR로 비슷한 작품이 몰리지 않게 한다. 카드마다 "‘기생충’ · 블랙코미디" 같은 이유를 단다.
+- **한국어 검색**: 띄어쓰기를 무시한 정규화 제목 · 원제 · 초성을 pg_trgm으로 함께 찾고, 정확히 같은 제목을 먼저 보여 준다.
+- **넷플릭스식 홈의 디테일**: 줄 수십 개를 이어서 불러오면서도 뒤로 가기 하면 스크롤과 줄마다 가로 위치를 되살린다
+  (history 항목별로 기억, `content-visibility` 높이를 기억해 모바일에서 위치가 밀리지 않게).
+- **테스트**: 실제 Postgres(pgvector · pg_trgm)를 Testcontainers로 띄운 백엔드 테스트 84개, 가짜 API로 도는 Playwright e2e를 PC · 모바일로.
+  푸시마다 GitHub Actions에서 모두 돈다.
+
+## 지금 규모 (2026-12)
+
+작품 34,942편 · OTT 8곳 · 리뷰 17,039개 중 16,920개 분석 · AI 한줄평 400편 · 수상 기록 12,007건 · 임베딩 34,942개
+
+자세한 설계는 [docs/DESIGN.md](docs/DESIGN.md). 아래는 개발 · 운영 문서.
+
+---
 
 ## 구조
 
 ```
-backend/    Spring Boot API + 수집 배치 (port 8097)
-frontend/   Vite React (port 5175, /api는 8097로 프록시)
-scripts/    Step 0 검증 스크립트
-docker-compose.yml   PostgreSQL + pgvector (port 5435)
+backend/            Spring Boot API + 수집 배치 (port 8097)
+frontend/           Vite React (개발 5175, /api는 8097로 프록시) · e2e/ Playwright
+scripts/macos/      상시 운영 설치 · 실행 스크립트
+scripts/step0/      Step 0 검증 스크립트
+.github/workflows/  CI
+docker-compose.yml  PostgreSQL + pgvector (port 5435)
 ```
+
+> 저장소 · 폴더 · 패키지 이름(`ott-curator`, `ott-curator-api`, `ott-curator-web`)은 예전 이름 그대로 둔다.
+> 화면에 보이는 사이트 이름만 "오늘 뭐 볼까?"이다.
 
 ## 실행
 
