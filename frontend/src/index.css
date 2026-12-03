@@ -132,7 +132,9 @@ code { background: var(--panel); padding: 1px 6px; border-radius: 4px; }
 .row-card { display: grid; text-decoration: none; }
 .row-poster { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--border); }
 .row-poster img { width: 100%; height: 100%; object-fit: cover; transition: transform .25s; }
-.row-card:hover .row-poster img, .row-card:focus-visible .row-poster img { transform: scale(1.05); }
+/* 호버 효과는 마우스가 있는 기기에서만: 휴대폰은 카드를 잡고 밀면 그 카드가 '호버' 상태로 남아 순위 숫자가 사라지고 평점 덮개가 떴다 */
+.row-card:focus-visible .row-poster img { transform: scale(1.05); }
+@media (hover: hover) { .row-card:hover .row-poster img { transform: scale(1.05); } }
 /* 호버하면 포스터 아래쪽에 평점 */
 .row-hover { position: absolute; inset: auto 0 0 0; z-index: 2; display: grid; gap: 3px; padding: 36px 10px 10px; color: #fff; font-size: 12px; background: linear-gradient(to top, rgb(0 0 0 / .88) 55%, transparent); opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; pointer-events: none; }
 .row-hover-scores { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -140,8 +142,10 @@ code { background: var(--panel); padding: 1px 6px; border-radius: 4px; }
 .row-hover-providers { display: flex; gap: 4px; margin-top: 3px; }
 .row-hover-providers img, .row-hover-providers .logo-badge { width: 20px; height: 20px; border-radius: 5px; }
 .row-hover-genres { opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row-card:hover .row-hover, .row-card:focus-visible .row-hover { opacity: 1; transform: none; }
-.row-card:hover .rank, .row-card:focus-visible .rank { opacity: 0; }
+.row-card:focus-visible .row-hover { opacity: 1; transform: none; }
+@media (hover: hover) { .row-card:hover .row-hover { opacity: 1; transform: none; } }
+.row-card:focus-visible .rank { opacity: 0; }
+@media (hover: hover) { .row-card:hover .rank { opacity: 0; } }
 .rank { transition: opacity .2s; }
 @media (hover: none) { .row-hover { display: none; } }
 .row-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
@@ -158,7 +162,8 @@ code { background: var(--panel); padding: 1px 6px; border-radius: 4px; }
 .row-arrow.left { left: calc(-1 * var(--gutter)); border-radius: 0 10px 10px 0; }
 .row-arrow.right { right: calc(-1 * var(--gutter)); border-radius: 10px 0 0 10px; }
 .row-body:hover .row-arrow, .row-arrow:focus-visible { opacity: 1; }
-@media (hover: none) { .row-arrow { opacity: .85; width: 32px; } .row-arrow svg { width: 26px; height: 26px; } }
+/* 터치 기기는 손가락으로 밀어 넘기므로 화살표를 숨긴다 (화면 양끝 여백이 좁아 반쯤 잘려 보였다) */
+@media (hover: none) { .row-arrow { display: none; } }
 @media (prefers-reduced-motion: reduce) { .row-track { transition: none; } }
 
 /* 작품 상세: 배경 이미지가 잘리지 않도록 가운데 고정 폭 (홈 · 둘러보기만 전체 폭) */
