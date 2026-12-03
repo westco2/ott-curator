@@ -24,10 +24,17 @@ public class RecommendController {
     private final RecommendService service;
 
     private final dev.seomyeongin.ott.auth.CurrentUser currentUser;
+    private final ChatLimiter limiter;
 
-    public RecommendController(RecommendService service, dev.seomyeongin.ott.auth.CurrentUser currentUser) {
+    /** 한 메시지 최대 길이 (입력창도 500자). 모델에는 500자까지만 넣는다 */
+    static final int MAX_CONTENT = 2000;
+    /** 받는 대화 길이 (모델에는 최근 10개만 넣는다) */
+    static final int MAX_MESSAGES = 50;
+
+    public RecommendController(RecommendService service, dev.seomyeongin.ott.auth.CurrentUser currentUser, ChatLimiter limiter) {
         this.service = service;
         this.currentUser = currentUser;
+        this.limiter = limiter;
     }
 
     @PostMapping("/chat")
@@ -37,9 +44,21 @@ public class RecommendController {
                 || !"user".equals(request.messages().getLast().role())) {
             return ResponseEntity.badRequest().body(Map.of("message", "마지막 메시지는 사용자 메시지여야 합니다"));
         }
-        return ResponseEntity.ok(service.chat(request.messages(),
-                request.shownIds() == null ? List.of() : request.shownIds().stream().limit(200).toList(),
-                currentUser.require()));
+        if (request.messages().stream().anyMatch(m -> m.content().length() > MAX_CONTENT)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "메시지가 너무 길어요. 짧게 나눠서 말해 주세요."));
+        }
+        long user = currentUser.require();
+        java.util.Optional<String> refused = limiter.acquire(user);
+        if (refused.isPresent()) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("message", refused.get()));
+        }
+        try {
+            List<RecommendService.Message> messages = request.messages();
+            return ResponseEntity.ok(service.chat(messages.subList(Math.max(0, messages.size() - MAX_MESSAGES), messages.size()),
+                    request.shownIds() == null ? List.of() : request.shownIds().stream().limit(200).toList(), user));
+        } finally {
+            limiter.release(user);
+        }
     }
 
     @ExceptionHandler(LlmException.class)

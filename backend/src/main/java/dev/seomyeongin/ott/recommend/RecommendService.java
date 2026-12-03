@@ -48,6 +48,9 @@ public class RecommendService {
     private final JdbcClient jdbc;
     private final TitleQueryRepository titles;
     private final OllamaLlm llm;
+    static final String OFF_TOPIC_REPLY = "저는 볼 작품을 찾는 것만 도와드릴 수 있어요. "
+            + "예: \"넷플릭스에 있는 잔잔한 영화\", \"주말에 몰아볼 스릴러 드라마\"처럼 말해 주세요.";
+
     private final String model;
     private final Subscriptions subscriptions;
 
@@ -66,6 +69,10 @@ public class RecommendService {
                 transcript(messages) + "\n\n현재 연도: " + Year.now().getValue(), RecommendCriteria.class,
                 RecommendPrompts.criteriaSchema(dict), 600));
         log.info("추천 조건: {}", criteria);
+        if (criteria.offTopic()) {
+            // 작품 찾기와 관계없는 말: 검색 · 두 번째 모델 호출 없이 정해진 답 (억지 추천 · 엉뚱한 답을 막는다)
+            return new Answer(OFF_TOPIC_REPLY, RecommendCriteria.none(), List.of());
+        }
 
         List<Long> candidateIds = candidates(criteria, shownIds == null ? List.of() : shownIds, userId);
         if (candidateIds.isEmpty()) {

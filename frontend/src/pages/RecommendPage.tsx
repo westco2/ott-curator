@@ -135,6 +135,9 @@ function ChatRecommend({ storeKey }: { storeKey: string }) {
             maxLength={500}
             aria-label="추천 요청"
           />
+          {input.length >= 400 && (
+            <span className={`chat-count${input.length >= 500 ? ' full' : ''}`} aria-live="polite">{input.length}/500</span>
+          )}
           <button type="submit" disabled={!input.trim() || ask.isPending} aria-label="보내기">
             <SendHorizontal size={18} aria-hidden />
           </button>

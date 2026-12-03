@@ -60,13 +60,13 @@ class RecommendCandidatesIntegrationTest {
 
     @Test
     void 연도_범위() {
-        RecommendCriteria c = new RecommendCriteria("MOVIE", List.of(), List.of(), List.of(), List.of(), 2016, 0,
+        RecommendCriteria c = new RecommendCriteria("RECOMMEND", "MOVIE", List.of(), List.of(), List.of(), List.of(), 2016, 0,
                 List.of(), List.of(), "");
         assertThat(service.candidates(c, List.of(), 1L)).containsExactlyInAnyOrder(sf3, drama);
     }
 
     private static RecommendCriteria criteria(List<String> genres, List<String> similar) {
-        return new RecommendCriteria("ANY", genres, List.of(), List.of(), List.of(), 0, 0, similar, List.of(), "");
+        return new RecommendCriteria("RECOMMEND", "ANY", genres, List.of(), List.of(), List.of(), 0, 0, similar, List.of(), "");
     }
 
     private long title(int tmdbId, String name, String genre, int year) {
