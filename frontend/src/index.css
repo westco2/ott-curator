@@ -571,3 +571,51 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
 @media (display-mode: standalone) {
   .topbar { padding-top: calc(env(safe-area-inset-top) + 8px); background: var(--bg); backdrop-filter: none; }
 }
+
+/* ---- 둘러보기 필터: 종류 탭 + 정렬 / OTT 한 줄 / 장르 한 줄 / 결과 줄. 휴대폰에서도 줄이 접히지 않고 옆으로 밀린다 */
+.browse-title { margin: 0 0 14px; font-size: 24px; }
+.browse-filters { display: grid; gap: 14px; margin-bottom: 18px; }
+.bf-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); }
+.type-tabs { display: flex; gap: 22px; }
+.type-tabs button { position: relative; border: 0; background: none; padding: 8px 0 11px; font: inherit; font-size: 16px; color: var(--muted); cursor: pointer; }
+.type-tabs button:hover { color: var(--text); }
+.type-tabs button.active { color: var(--text); font-weight: 700; }
+.type-tabs button.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.sort-select { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; margin-bottom: 4px; height: 34px; border-radius: 8px; color: var(--muted); cursor: pointer; }
+.sort-select:hover { background: var(--panel); color: var(--text); }
+.sort-select select { appearance: none; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; padding: 0; }
+.sort-select select:focus-visible { outline: none; }
+.sort-select:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sort-select option { color: #000; }
+
+.scroll-row { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); padding-right: 32px; }
+.scroll-row::-webkit-scrollbar { display: none; }
+.scroll-row > * { flex: none; }
+
+.ott-all { height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
+.ott-all.active { color: var(--text); border-color: var(--text); font-weight: 600; }
+.ott-pick { position: relative; padding: 0; border: 0; background: none; border-radius: 10px; cursor: pointer; transition: opacity .15s, transform .15s; }
+.ott-pick img, .ott-pick .logo-badge { width: 38px; height: 38px; border-radius: 10px; display: grid; }
+.ott-pick .logo-badge { font-size: 22px; }
+.ott-pick:hover { transform: translateY(-1px); }
+.ott-pick.dim { opacity: .35; }
+.ott-pick.dim:hover { opacity: .8; }
+.ott-pick.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.ott-check { position: absolute; right: -5px; top: -5px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; box-shadow: 0 0 0 2px var(--bg); }
+.ott-pick:focus-visible, .ott-all:focus-visible, .type-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.genre-row .chip { height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; }
+.genre-row .chip.active { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+
+.result-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; min-height: 30px; }
+.result-line p { margin: 0; font-size: 14px; }
+.reset { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 8px; border-radius: 8px; }
+.reset:hover { color: var(--text); background: var(--panel); }
+
+@media (max-width: 600px) {
+  .browse-title { font-size: 21px; margin-bottom: 8px; }
+  .type-tabs { gap: 18px; }
+  .scroll-row { margin-right: calc(-1 * var(--gutter)); }   /* 휴대폰은 화면 끝까지 밀리게 */
+  .ott-pick img, .ott-pick .logo-badge { width: 36px; height: 36px; }
+}

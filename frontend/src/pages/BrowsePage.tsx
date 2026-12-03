@@ -4,6 +4,7 @@ import { api, type Sort, type TitleType } from '../api/client'
 import { TitleCardView } from '../components/TitleCardView'
 import { useProviders } from '../components/useProviders'
 import { ProviderLogo } from '../components/ProviderLogo'
+import { ArrowDownUp, Check, ChevronDown, RotateCcw } from 'lucide-react'
 
 /** 둘러보기: 영화/드라마 · OTT · 장르 · 정렬 필터. 필터는 주소(?type=&provider=…)에 남겨 공유 · 뒤로가기가 된다. */
 export function BrowsePage() {
@@ -30,45 +31,52 @@ export function BrowsePage() {
   const items = titles.data?.pages.flatMap((p) => p.items) ?? []
   const total = titles.data?.pages[0]?.total ?? 0
 
+  const filtered = provider != null || genre != null
+  const providerName = provider != null ? byId.get(provider)?.name : undefined
+  const genreName = genre != null ? genres.data?.find((g) => g.code === genre)?.nameKo : undefined
+
   return (
     <>
-      <div className="page-head">
-        <h1>둘러보기</h1>
-        <p className="muted">{titles.isSuccess ? `${total.toLocaleString()}편` : ''}</p>
-      </div>
-      <nav className="filters" aria-label="필터">
-        <div className="filter-line">
-          <Segmented
-            label="종류"
-            value={type ?? ''}
-            options={[['', '전체'], ['MOVIE', '영화'], ['TV', '드라마']]}
-            onChange={(v) => set('type', v || undefined)}
-          />
-          <Segmented
-            label="정렬"
-            value={sort}
-            options={[['POPULAR', '인기순'], ['QUALITY', '평점순'], ['LATEST', '최신순']]}
-            onChange={(v) => set('sort', v === 'POPULAR' ? undefined : v)}
-          />
+      <h1 className="browse-title">둘러보기</h1>
+      <nav className="browse-filters" aria-label="필터">
+        <div className="bf-top">
+          <div className="type-tabs" role="group" aria-label="종류">
+            {([['', '전체'], ['MOVIE', '영화'], ['TV', '드라마']] as const).map(([v, text]) => (
+              <button key={v} className={(type ?? '') === v ? 'active' : undefined} aria-pressed={(type ?? '') === v}
+                onClick={() => set('type', v || undefined)}>
+                {text}
+              </button>
+            ))}
+          </div>
+          <label className="sort-select">
+            <ArrowDownUp size={15} aria-hidden />
+            <span className="sr-only">정렬</span>
+            <select value={sort} onChange={(e) => set('sort', e.target.value === 'POPULAR' ? undefined : e.target.value)}>
+              <option value="POPULAR">인기순</option>
+              <option value="QUALITY">평점순</option>
+              <option value="LATEST">최신순</option>
+            </select>
+            <ChevronDown size={15} aria-hidden />
+          </label>
         </div>
-        <div className="filter-line" role="group" aria-label="OTT">
-          <button className={`ott-chip all${!provider ? ' active' : ''}`} aria-pressed={!provider} onClick={() => set('provider', undefined)}>
-            모든 OTT
+
+        <div className="scroll-row ott-row" role="group" aria-label="OTT">
+          <button className={`ott-all${provider == null ? ' active' : ''}`} aria-pressed={provider == null} onClick={() => set('provider', undefined)}>
+            전체
           </button>
-          {providers.map((p) => (
-            <button
-              key={p.id}
-              className={`ott-chip${provider === p.id ? ' active' : ''}`}
-              aria-pressed={provider === p.id}
-              aria-label={p.name}
-              title={p.name}
-              onClick={() => set('provider', provider === p.id ? undefined : String(p.id))}
-            >
-              {p.logoPath || p.id === 97 ? <ProviderLogo id={p.id} name={p.name} logoPath={p.logoPath} size="w92" decorative /> : p.name}
-            </button>
-          ))}
+          {providers.map((p) => {
+            const on = provider === p.id
+            return (
+              <button key={p.id} className={`ott-pick${on ? ' active' : ''}${provider != null && !on ? ' dim' : ''}`} aria-pressed={on}
+                aria-label={p.name} title={p.name} onClick={() => set('provider', on ? undefined : String(p.id))}>
+                {p.logoPath || p.id === 97 ? <ProviderLogo id={p.id} name={p.name} logoPath={p.logoPath} size="w92" decorative /> : p.name}
+                {on && <span className="ott-check" aria-hidden><Check size={11} strokeWidth={3.5} /></span>}
+              </button>
+            )
+          })}
         </div>
-        <div className="genre-scroll" role="group" aria-label="장르">
+
+        <div className="scroll-row genre-row" role="group" aria-label="장르">
           <Chip active={!genre} onClick={() => set('genre', undefined)}>모든 장르</Chip>
           {genres.data
             ?.filter((g) => g.count > 0)
@@ -79,6 +87,18 @@ export function BrowsePage() {
             ))}
         </div>
       </nav>
+
+      <div className="result-line">
+        <p>
+          {titles.isSuccess && <strong>{total.toLocaleString()}편</strong>}
+          {filtered && <span className="muted"> · {[providerName, genreName].filter(Boolean).join(' · ')}</span>}
+        </p>
+        {filtered && (
+          <button className="reset" onClick={() => setParams((p) => { p.delete('provider'); p.delete('genre'); return p }, { replace: true })}>
+            <RotateCcw size={13} aria-hidden /> 필터 초기화
+          </button>
+        )}
+      </div>
 
       {titles.isError && <p className="notice">목록을 불러오지 못했습니다. 백엔드(8097)가 켜져 있는지 확인하세요.</p>}
       <ul className="grid">
@@ -100,22 +120,5 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
     <button className={`chip${active ? ' active' : ''}`} aria-pressed={active} onClick={onClick}>
       {children}
     </button>
-  )
-}
-
-function Segmented({ label, value, options, onChange }: {
-  label: string
-  value: string
-  options: [string, string][]
-  onChange: (value: string) => void
-}) {
-  return (
-    <div className="segmented" role="group" aria-label={label}>
-      {options.map(([v, text]) => (
-        <button key={v} className={value === v ? 'active' : undefined} aria-pressed={value === v} onClick={() => onChange(v)}>
-          {text}
-        </button>
-      ))}
-    </div>
   )
 }
