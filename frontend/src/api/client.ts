@@ -39,6 +39,8 @@ export interface Page<T> {
   total: number
 }
 
+export type HomePage = { rows: HomeRow[]; hasMore: boolean; day: string }
+
 export interface HomeRow {
   key: string
   title: string
@@ -166,7 +168,7 @@ async function get<T>(path: string): Promise<T> {
 
 export const api = {
   providers: () => get<Provider[]>('/api/providers'),
-  home: () => get<HomeRow[]>('/api/home'),
+  home: (offset: number, limit = 6) => get<HomePage>(`/api/home?offset=${offset}&limit=${limit}`),
   search: (q: string, limit = 40) => get<TitleCard[]>(`/api/search?${new URLSearchParams({ q, limit: String(limit) })}`),
   title: (id: number) => get<TitleView>(`/api/titles/${id}`),
   seasons: (id: number) => get<Season[]>(`/api/titles/${id}/seasons`),

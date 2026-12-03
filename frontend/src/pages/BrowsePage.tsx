@@ -1,8 +1,9 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
-import { api, TMDB_IMAGE, type Sort, type TitleType } from '../api/client'
+import { api, type Sort, type TitleType } from '../api/client'
 import { TitleCardView } from '../components/TitleCardView'
 import { useProviders } from '../components/useProviders'
+import { ProviderLogo } from '../components/ProviderLogo'
 
 /** 둘러보기: 영화/드라마 · OTT · 장르 · 정렬 필터. 필터는 주소(?type=&provider=…)에 남겨 공유 · 뒤로가기가 된다. */
 export function BrowsePage() {
@@ -63,7 +64,7 @@ export function BrowsePage() {
               title={p.name}
               onClick={() => set('provider', provider === p.id ? undefined : String(p.id))}
             >
-              {p.logoPath ? <img src={`${TMDB_IMAGE}/w92${p.logoPath}`} alt="" /> : p.name}
+              {p.logoPath || p.id === 97 ? <ProviderLogo id={p.id} name={p.name} logoPath={p.logoPath} size="w92" decorative /> : p.name}
             </button>
           ))}
         </div>

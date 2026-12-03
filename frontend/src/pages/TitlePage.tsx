@@ -6,6 +6,7 @@ import { QualityBadge } from '../components/TitleCardView'
 import { SeasonChart } from '../components/SeasonChart'
 import { ReactionButtons } from '../components/ReactionButtons'
 import { Row } from '../components/Row'
+import { ProviderLogo } from '../components/ProviderLogo'
 
 const ASPECT_KO: Record<string, string> = {
   ACTING: '연기', STORY: '이야기', DIRECTION: '연출', VISUALS: '영상미', MUSIC: '음악', ENDING: '결말',
@@ -64,7 +65,7 @@ export function TitlePage() {
               <ul className="offers">
                 {t.providers.map((p) => (
                   <li key={`${p.providerId}-${p.monetization}`}>
-                    {p.logoPath && <img src={`${TMDB_IMAGE}/w92${p.logoPath}`} alt="" />}
+                    <ProviderLogo id={p.providerId} name={p.name} logoPath={p.logoPath} size="w92" decorative />
                     <span>{p.name}</span>
                     <span className={`offer-kind ${p.monetization.toLowerCase()}`}>{MONETIZATION_KO[p.monetization] ?? p.monetization}</span>
                   </li>

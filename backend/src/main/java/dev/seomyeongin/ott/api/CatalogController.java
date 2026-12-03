@@ -40,10 +40,11 @@ public class CatalogController {
         this.home = home;
     }
 
-    /** 홈 화면의 가로 줄들 (OTT별 인기 TOP 10, 새로 나온 작품, 주제별) */
+    /** 홈 화면의 가로 줄들 (넷플릭스 TOP 10, 새로 나온 작품, 매일 바뀌는 주제 줄). 스크롤하면 offset을 늘려 이어서 받는다. */
     @GetMapping("/home")
-    public List<HomeRows.Row> home() {
-        return home.rows();
+    public HomeRows.Page home(@RequestParam(defaultValue = "0") @Min(0) @Max(200) int offset,
+            @RequestParam(defaultValue = "6") @Min(1) @Max(50) int limit) {
+        return home.page(offset, limit);
     }
 
     /** 홈 맨 위 대표 작품 (큰 배경 이미지) */

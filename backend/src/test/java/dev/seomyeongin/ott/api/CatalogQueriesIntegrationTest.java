@@ -77,6 +77,7 @@ class CatalogQueriesIntegrationTest {
         jdbc.update("insert into netflix_top10 (week, category, rank, show_title) values (?, 'FILMS', 1, 'Old')",
                 week.minusWeeks(1));
 
+        home.evict();
         List<HomeRows.Row> rows = home.rows();
 
         HomeRows.Row top = rows.stream().filter(r -> r.key().equals("netflix-top10-films")).findFirst().orElseThrow();
@@ -136,6 +137,24 @@ class CatalogQueriesIntegrationTest {
             jdbc.update("insert into rating_raw (title_id, source, score, vote_count) values (?, 'TMDB', 7, 100)", id);
         }
         assertThat(showcase.similar(parasite, 10)).extracting(TitleCard::id).containsExactly(movies.get(1), movies.get(0));
+    }
+
+    @Test
+    void 날짜별로_고르되_순서와_상위는_유지한다() {
+        List<Integer> items = java.util.stream.IntStream.range(0, 40).boxed().toList();
+        List<Integer> a = HomeRows.dailyPick(items, 20, 1);
+        List<Integer> b = HomeRows.dailyPick(items, 20, 2);
+        assertThat(a).hasSize(20).isSorted().startsWith(0, 1, 2, 3, 4);
+        assertThat(a).isNotEqualTo(b);
+        assertThat(HomeRows.dailyPick(items, 20, 1)).isEqualTo(a);
+    }
+
+    @Test
+    void 홈은_줄을_나눠서_보낸다() {
+        home.evict();
+        HomeRows.Page first = home.page(0, 1);
+        assertThat(first.rows()).hasSize(1);
+        assertThat(home.page(1, 50).hasMore()).isFalse();
     }
 
     private long title(String type, int tmdbId, String titleKo, String original, String released, double popularity) {

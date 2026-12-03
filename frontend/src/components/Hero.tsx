@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { api, TMDB_IMAGE } from '../api/client'
 import { QualityBadge } from './TitleCardView'
 import { useProviders } from './useProviders'
+import { ProviderLogo } from './ProviderLogo'
 
 const INTERVAL = 8000
 
@@ -67,7 +68,7 @@ export function Hero() {
                 <span className="hero-providers">
                   {t.providerIds.map((id) => {
                     const p = byId.get(id)
-                    return p?.logoPath ? <img key={id} src={`${TMDB_IMAGE}/w45${p.logoPath}`} alt={p.name} title={p.name} /> : null
+                    return p ? <ProviderLogo key={id} id={id} name={p.name} logoPath={p.logoPath} /> : null
                   })}
                 </span>
               </div>

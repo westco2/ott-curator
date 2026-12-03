@@ -86,7 +86,7 @@ a { color: inherit; }
 .quality.q-mid { color: var(--muted); }
 .divider { width: 1px; align-self: stretch; background: var(--border, currentColor); opacity: .3; margin: 0 4px; }
 .providers { display: flex; gap: 4px; margin-top: 6px !important; }
-.providers img { width: 22px; height: 22px; border-radius: 5px; }
+.providers img, .providers .logo-badge { width: 22px; height: 22px; border-radius: 5px; }
 .more { display: block; margin: 24px auto 0; padding: 10px 24px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
 .footer { margin-top: 56px; padding: 24px var(--gutter) 32px; border-top: 1px solid var(--border); font-size: 12px; line-height: 1.8; }
 .footer p { margin: 0; }
@@ -164,7 +164,7 @@ code { background: var(--panel); padding: 1px 6px; border-radius: 4px; }
 .overview { line-height: 1.8; white-space: pre-line; margin: 0; max-width: 46em; }
 .offers { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .offers li { display: flex; align-items: center; gap: 10px; font-size: 15px; }
-.offers img { width: 36px; height: 36px; border-radius: 8px; }
+.offers img, .offers .logo-badge { width: 36px; height: 36px; border-radius: 8px; }
 .offer-kind { margin-left: auto; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
 .offer-kind.flatrate, .offer-kind.free { color: var(--text); border-color: var(--muted); }
 .people { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 16px; }
@@ -323,7 +323,7 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
 .segmented button:hover { color: var(--text); }
 .segmented button.active { background: var(--border); color: var(--text); font-weight: 600; }
 .ott-chip { display: grid; place-items: center; height: 40px; min-width: 40px; padding: 0; border-radius: 10px; border: 2px solid transparent; background: none; cursor: pointer; opacity: .55; transition: opacity .15s; color: var(--text); }
-.ott-chip img { width: 36px; height: 36px; border-radius: 8px; display: block; }
+.ott-chip img, .ott-chip .logo-badge { width: 36px; height: 36px; border-radius: 8px; display: block; }
 .ott-chip:hover { opacity: .9; }
 .ott-chip.active { opacity: 1; border-color: var(--text); }
 .ott-chip.all { padding: 0 12px; font: inherit; font-size: 14px; border: 1px solid var(--border); background: var(--panel); }
@@ -357,7 +357,7 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
 .hero-button:hover { background: rgb(255 255 255 / .85); }
 .hero-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .hero-providers { display: flex; gap: 6px; }
-.hero-providers img { width: 30px; height: 30px; border-radius: 7px; }
+.hero-providers img, .hero-providers .logo-badge { width: 30px; height: 30px; border-radius: 7px; }
 .hero-controls { position: absolute; z-index: 2; right: var(--gutter); bottom: clamp(48px, 7vw, 96px); display: flex; align-items: center; gap: 6px; }
 .hero-dot { width: 28px; height: 20px; padding: 8px 0; border: 0; background: none; cursor: pointer; }
 .hero-dot span { display: block; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .35); overflow: hidden; position: relative; }
@@ -382,3 +382,17 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
   .logo span { display: none; }
   .nav a { padding: 6px 8px; font-size: 14px; }
 }
+
+/* OTT 로고 대신 쓰는 글자 배지 (container 크기에 맞춰 글자 크기 조절) */
+.logo-badge { display: inline-grid; place-items: center; flex: none; color: #fff; font-weight: 800; font-family: system-ui, sans-serif; line-height: 1; font-size: 13px; }
+.hero-providers .logo-badge { font-size: 18px; }
+.offers .logo-badge, .ott-chip .logo-badge { font-size: 22px; }
+.ott-chip .logo-badge { display: grid; }
+
+/* 홈: 아래로 내리면 줄을 이어서 불러온다. 화면 밖 줄은 그리기를 미뤄 스크롤이 가볍게 */
+.row { content-visibility: auto; contain-intrinsic-size: auto 380px; }
+.rows-sentinel { height: 1px; }
+.rows-loading { display: grid; gap: 32px; }
+.row-skeleton { height: 300px; border-radius: 12px; background: linear-gradient(90deg, var(--panel) 25%, var(--border) 50%, var(--panel) 75%); background-size: 200% 100%; animation: skeleton 1.4s infinite; }
+@keyframes skeleton { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .row-skeleton { animation: none; } }

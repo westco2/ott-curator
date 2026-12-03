@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { TMDB_IMAGE, type Provider, type TitleCard } from '../api/client'
+import { ProviderLogo } from './ProviderLogo'
 
 /** 격자 · 검색 결과용 카드 */
 export function TitleCardView({ title, providerById, showType = true }: { title: TitleCard; providerById: Map<number, Provider>; showType?: boolean }) {
@@ -22,7 +23,7 @@ export function TitleCardView({ title, providerById, showType = true }: { title:
           <p className="providers">
             {title.providerIds.map((id) => {
               const p = providerById.get(id)
-              return p?.logoPath ? <img key={id} src={`${TMDB_IMAGE}/w45${p.logoPath}`} alt={p.name} title={p.name} /> : null
+              return p ? <ProviderLogo key={id} id={id} name={p.name} logoPath={p.logoPath} /> : null
             })}
           </p>
         </div>

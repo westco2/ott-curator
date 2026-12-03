@@ -29,8 +29,19 @@ public class HomeRows {
     private record Def(String key, String title, String subtitle, String where, String orderBy) {
     }
 
+    /** 한 번에 보내는 줄 묶음. hasMore면 offset + rows.size()부터 다시 요청한다. */
+    public record Page(List<Row> rows, boolean hasMore, LocalDate day) {
+    }
+
     static final int ROW_SIZE = 20;
+    /** 줄마다 상위 이만큼 중에서 그날그날 ROW_SIZE개를 뽑아 매일 다른 작품이 보이게 한다 */
+    static final int ROW_POOL = 40;
     static final int MIN_ITEMS = 5;
+    /** 하루에 보여 줄 주제 줄 수 (매일 순서 · 구성이 바뀐다) */
+    static final int DAILY_THEMES = 24;
+    /** 계산한 홈을 이 시간 동안 다시 쓴다 (줄 수십 개를 매번 조회하지 않도록) */
+    static final java.time.Duration CACHE_TTL = java.time.Duration.ofMinutes(30);
+
     /** 홈에는 포스터가 있고 상세까지 받은 작품만 */
     private static final String BASE = "t.detail_fetched_at is not null and t.poster_path is not null";
     private static final String POPULAR = "t.tmdb_popularity desc nulls last, t.id";
@@ -39,55 +50,188 @@ public class HomeRows {
     private static final String ENOUGH_VOTES = """
             exists (select 1 from rating_raw r where r.title_id = t.id and r.vote_count >=
                     case r.source when 'IMDB' then 1000 else 100 end)""";
+    private static final String KR = "'KR' = any(t.origin_countries)";
+    private static final String MOVIE = "t.type = 'MOVIE'";
+    private static final String TV = "t.type = 'TV'";
 
-    private static final List<Def> THEMES = List.of(
+    /** 항상 맨 위에 (넷플릭스 TOP 10 바로 아래) */
+    private static final List<Def> FIXED = List.of(
             new Def("new-movies", "새로 나온 영화", "최근 90일 안에 개봉한 영화",
-                    "t.type = 'MOVIE' and t.release_date between current_date - 90 and current_date", POPULAR),
+                    MOVIE + " and t.release_date between current_date - 90 and current_date", POPULAR),
             new Def("new-series", "새로 시작한 드라마", "최근 90일 안에 첫 방영",
-                    "t.type = 'TV' and t.release_date between current_date - 90 and current_date", POPULAR),
-            new Def("new-seasons", "새 시즌 공개", "최근 90일 안에 새 시즌이 나온 드라마", """
-                    t.type = 'TV' and exists (select 1 from title_season s where s.title_id = t.id
+                    TV + " and t.release_date between current_date - 90 and current_date", POPULAR),
+            new Def("new-seasons", "새 시즌 공개", "최근 90일 안에 새 시즌이 나온 드라마", TV + """
+                     and exists (select 1 from title_season s where s.title_id = t.id
                         and s.season_number > 1 and s.air_date between current_date - 90 and current_date)""",
-                    POPULAR),
-            new Def("review-favorites", "리뷰 호평작", "리뷰 분석에서 호평이 많은 작품",
-                    "exists (select 1 from title_review_summary s where s.title_id = t.id and s.review_count >= 5 "
-                            + "and s.wilson >= 0.6)",
-                    "(select s.wilson from title_review_summary s where s.title_id = t.id) desc, t.id"),
+                    POPULAR));
+
+    /** 매일 섞어서 DAILY_THEMES개를 고르는 주제 줄 */
+    private static final List<Def> THEMES = List.of(
+            new Def("korean-series", "평점 높은 한국 드라마", null, TV + " and " + KR + " and " + ENOUGH_VOTES, BEST),
+            new Def("korean-movies", "평점 높은 한국 영화", null, MOVIE + " and " + KR + " and " + ENOUGH_VOTES, BEST),
             new Def("major-awards", "주요 시상식 수상작", "아카데미 · 칸 · 에미 · 백상 등 (위키데이터)",
                     "exists (select 1 from title_award a where a.title_id = t.id and a.result = 'WON' and a.ceremony is not null)",
                     "(select count(distinct a.award_qid) from title_award a where a.title_id = t.id and a.result = 'WON' "
                             + "and a.ceremony is not null) desc, " + BEST),
-            new Def("korean-series", "평점 높은 한국 드라마", null,
-                    "t.type = 'TV' and 'KR' = any(t.origin_countries) and " + ENOUGH_VOTES, BEST),
-            new Def("korean-movies", "평점 높은 한국 영화", null,
-                    "t.type = 'MOVIE' and 'KR' = any(t.origin_countries) and " + ENOUGH_VOTES, BEST),
+            new Def("oscar", "아카데미 수상작", null,
+                    "exists (select 1 from title_award a where a.title_id = t.id and a.result = 'WON' and a.ceremony = '아카데미상')", BEST),
+            new Def("baeksang", "백상 · 청룡이 인정한 작품", null,
+                    "exists (select 1 from title_award a where a.title_id = t.id and a.ceremony in ('백상예술대상', '청룡상', '대종상'))", BEST),
+            new Def("review-favorites", "리뷰 호평작", "리뷰 분석에서 호평이 많은 작품",
+                    "exists (select 1 from title_review_summary s where s.title_id = t.id and s.review_count >= 5 "
+                            + "and s.wilson >= 0.6)",
+                    "(select s.wilson from title_review_summary s where s.title_id = t.id) desc, t.id"),
             new Def("hidden-gems", "숨은 명작", "평점은 높은데 덜 알려진 작품",
                     "q.quality_score >= 0.9 and q.popularity_pct < 0.5", BEST),
+            new Def("recent-best", "최근 3년 명작", null,
+                    "t.release_date >= current_date - 365 * 3 and " + ENOUGH_VOTES, BEST),
+            new Def("classics", "시대를 넘은 명작", "2000년 이전 작품", "t.release_date < '2000-01-01' and " + ENOUGH_VOTES, BEST),
+            new Def("us-series", "미드 명작", null, TV + " and 'US' = any(t.origin_countries) and " + ENOUGH_VOTES, BEST),
+            new Def("jp-drama", "일본 드라마 · 영화", null,
+                    "'JP' = any(t.origin_countries) and not " + tag("anime") + " and " + ENOUGH_VOTES, BEST),
+            new Def("anime", "일본 애니 명작", null, tag("anime") + " and " + ENOUGH_VOTES, BEST),
+            new Def("kr-romance", "설레는 한국 로맨스", null, KR + " and " + tag("mood_romantic") + " and " + ENOUGH_VOTES, BEST),
+            new Def("romcom", "로맨틱 코미디", null, tag("romcom") + " and " + ENOUGH_VOTES, BEST),
+            new Def("tense", "손에 땀을 쥐는 스릴러", null,
+                    tag("mood_tense") + " and " + genre("THRILLER") + " and " + ENOUGH_VOTES, BEST),
+            new Def("mystery", "추리 · 수사극", null, any("whodunit", "investigation") + " and " + ENOUGH_VOTES, BEST),
+            new Def("noir", "범죄 · 누아르", null, any("noir", "organized_crime", "heist") + " and " + ENOUGH_VOTES, BEST),
+            new Def("revenge", "통쾌한 복수극", null, tag("revenge") + " and " + ENOUGH_VOTES, BEST),
+            new Def("light", "가볍게 보기 좋은", null, any("mood_light", "mood_funny") + " and " + ENOUGH_VOTES, BEST),
+            new Def("sad", "펑펑 울고 싶을 때", null, tag("mood_sad") + " and " + ENOUGH_VOTES, BEST),
+            new Def("thoughtful", "생각할 거리를 주는", null, tag("mood_thoughtful") + " and " + ENOUGH_VOTES, BEST),
+            new Def("heartwarming", "마음이 따뜻해지는", null, tag("mood_heartwarming") + " and " + ENOUGH_VOTES, BEST),
             new Def("true-story", "실화 바탕", null, tag("based_true_story") + " and " + ENOUGH_VOTES, BEST),
             new Def("webtoon", "만화 · 웹툰 원작", null, tag("based_comic") + " and " + ENOUGH_VOTES, BEST),
-            new Def("time-slip", "타임슬립 · 회귀", null,
-                    "(" + tag("time_travel") + " or " + tag("reincarnation") + ")", POPULAR),
-            new Def("heartwarming", "마음이 따뜻해지는", null, tag("mood_heartwarming") + " and " + ENOUGH_VOTES, BEST));
+            new Def("novel", "소설 원작", null, tag("based_novel") + " and " + ENOUGH_VOTES, BEST),
+            new Def("time-slip", "타임슬립 · 회귀", null, any("time_travel", "reincarnation"), POPULAR),
+            new Def("sageuk", "사극 · 궁중", null, KR + " and " + any("joseon", "royalty", "period"), BEST),
+            new Def("school", "학교 · 청춘", null, any("school", "coming_of_age") + " and " + ENOUGH_VOTES, BEST),
+            new Def("sports", "스포츠", null, tag("sports") + " and " + ENOUGH_VOTES, BEST),
+            new Def("survival", "생존 · 디스토피아", null, any("survival", "dystopia") + " and " + ENOUGH_VOTES, BEST),
+            new Def("creature", "좀비 · 크리처", null, any("zombie", "monster", "vampire") + " and " + ENOUGH_VOTES, BEST),
+            new Def("space", "우주 · AI · 근미래", null, any("space_alien", "ai_robot", "future") + " and " + ENOUGH_VOTES, BEST),
+            new Def("superhero", "슈퍼히어로", null, any("superhero", "superpower") + " and " + ENOUGH_VOTES, POPULAR),
+            new Def("spy", "첩보 · 킬러 액션", null, any("spy", "assassin") + " and " + ENOUGH_VOTES, BEST),
+            new Def("pro-drama", "의학 · 법정 드라마", null, TV + " and " + any("medical", "legal"), BEST),
+            new Def("workplace", "직장 이야기", null, tag("workplace") + " and " + ENOUGH_VOTES, BEST),
+            new Def("food-travel", "음식 · 여행", null, any("food", "travel") + " and " + ENOUGH_VOTES, BEST),
+            new Def("music", "음악 · 뮤지컬", null, any("music_idol", "musical") + " and " + ENOUGH_VOTES, BEST),
+            new Def("kids", "아이와 함께 보기", null, tag("for_kids") + " and " + ENOUGH_VOTES, BEST),
+            new Def("miniseries", "짧게 끝나는 미니시리즈", null, TV + " and " + tag("miniseries") + " and " + ENOUGH_VOTES, BEST),
+            new Def("retro", "80 · 90년대 감성", null, tag("era_80s_90s") + " and " + ENOUGH_VOTES, BEST),
+            new Def("docu", "다큐멘터리", null, genre("DOCUMENTARY") + " and " + ENOUGH_VOTES, BEST),
+            new Def("variety", "예능 · 리얼리티", null, genre("REALITY") + " and " + KR, POPULAR),
+            new Def("horror", "잠 못 드는 공포", null, genre("HORROR") + " and " + ENOUGH_VOTES, BEST),
+            new Def("holiday", "크리스마스 · 연말", null, tag("holiday") + " and " + ENOUGH_VOTES, BEST),
+            new Def("netflix-best", "넷플릭스 평점 상위", null, provider(8) + " and " + ENOUGH_VOTES, BEST),
+            new Def("disney-best", "디즈니+ 평점 상위", null, provider(337) + " and " + ENOUGH_VOTES, BEST),
+            new Def("tving-best", "티빙 평점 상위", null, provider(1883) + " and " + ENOUGH_VOTES, BEST),
+            new Def("wavve-best", "웨이브 평점 상위", null, provider(356) + " and " + ENOUGH_VOTES, BEST),
+            new Def("watcha-best", "왓챠 평점 상위", null, provider(97) + " and " + ENOUGH_VOTES, BEST),
+            new Def("coupang-best", "쿠팡플레이 평점 상위", null, provider(1881) + " and " + ENOUGH_VOTES, BEST),
+            new Def("prime-best", "프라임 비디오 평점 상위", null, provider(119) + " and " + ENOUGH_VOTES, BEST),
+            new Def("appletv-best", "Apple TV 평점 상위", null, provider(350) + " and " + ENOUGH_VOTES, BEST));
 
     private static final DateTimeFormatter PERIOD = DateTimeFormatter.ofPattern("M/d");
 
     private final TitleQueryRepository titles;
     private final JdbcClient jdbc;
+    private final java.time.Clock clock;
+    private volatile Cached cache;
 
+    private record Cached(LocalDate day, java.time.Instant at, List<Row> rows) {
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public HomeRows(TitleQueryRepository titles, JdbcClient jdbc) {
+        this(titles, jdbc, java.time.Clock.system(java.time.ZoneId.of("Asia/Seoul")));
+    }
+
+    HomeRows(TitleQueryRepository titles, JdbcClient jdbc, java.time.Clock clock) {
         this.titles = titles;
         this.jdbc = jdbc;
+        this.clock = clock;
+    }
+
+    /** 홈 줄 묶음 (offset부터 limit개). 전체 줄은 날짜별로 계산해 30분 동안 캐시한다. */
+    public Page page(int offset, int limit) {
+        LocalDate today = LocalDate.now(clock);
+        List<Row> all = rows(today);
+        int from = Math.min(offset, all.size());
+        int to = Math.min(all.size(), from + limit);
+        return new Page(all.subList(from, to), to < all.size(), today);
     }
 
     public List<Row> rows() {
-        List<Row> rows = new ArrayList<>(netflixTop10());
-        for (Def d : THEMES) {
-            List<TitleCard> items = titles.cards(BASE + " and " + d.where(), d.orderBy(), Map.of(), ROW_SIZE, 0);
-            if (items.size() >= MIN_ITEMS) {
-                rows.add(new Row(d.key(), d.title(), d.subtitle(), Kind.ROW, items, null));
-            }
+        return rows(LocalDate.now(clock));
+    }
+
+    /** 캐시 비우기 (수집 잡이 끝난 뒤 등) */
+    public void evict() {
+        cache = null;
+    }
+
+    synchronized List<Row> rows(LocalDate today) {
+        Cached c = cache;
+        if (c != null && c.day().equals(today) && c.at().plus(CACHE_TTL).isAfter(clock.instant())) {
+            return c.rows();
         }
+        List<Row> rows = build(today);
+        cache = new Cached(today, clock.instant(), rows);
         return rows;
+    }
+
+    /**
+     * 넷플릭스 TOP 10 → 새로 나온 작품 줄 → 주제 줄 DAILY_THEMES개 (날짜를 씨앗으로 섞어 매일 구성 · 순서가 바뀐다).
+     * 주제 줄 안의 작품도 상위 ROW_POOL개 중 ROW_SIZE개를 날짜별로 골라, 원래 순서(평점순 등)를 유지한 채 보여 준다.
+     */
+    private List<Row> build(LocalDate today) {
+        List<Row> rows = new ArrayList<>(netflixTop10());
+        long seed = today.toEpochDay();
+        for (Def d : FIXED) {
+            addRow(rows, d, ROW_SIZE, seed);
+        }
+        List<Def> themes = new ArrayList<>(THEMES);
+        java.util.Collections.shuffle(themes, new java.util.Random(seed * 31 + 7));
+        for (Def d : themes) {
+            if (rows.size() >= netflixRows(rows) + FIXED.size() + DAILY_THEMES) {
+                break;
+            }
+            addRow(rows, d, ROW_POOL, seed);
+        }
+        return List.copyOf(rows);
+    }
+
+    private static int netflixRows(List<Row> rows) {
+        return (int) rows.stream().filter(r -> r.kind() == Kind.TOP10).count();
+    }
+
+    private void addRow(List<Row> rows, Def d, int fetch, long seed) {
+        List<TitleCard> items = titles.cards(BASE + " and " + d.where(), d.orderBy(), Map.of(), fetch, 0);
+        if (items.size() < MIN_ITEMS) {
+            return;
+        }
+        if (items.size() > ROW_SIZE) {
+            items = dailyPick(items, ROW_SIZE, seed ^ d.key().hashCode());
+        }
+        rows.add(new Row(d.key(), d.title(), d.subtitle(), Kind.ROW, items, null));
+    }
+
+    /** 순서를 유지한 채 n개를 고른다. 상위 1/4은 늘 남기고 나머지에서 날짜별로 무작위로 채운다. */
+    static <T> List<T> dailyPick(List<T> items, int n, long seed) {
+        int keep = n / 4;
+        List<Integer> rest = new ArrayList<>();
+        for (int i = keep; i < items.size(); i++) {
+            rest.add(i);
+        }
+        java.util.Collections.shuffle(rest, new java.util.Random(seed));
+        java.util.TreeSet<Integer> chosen = new java.util.TreeSet<>();
+        for (int i = 0; i < keep; i++) {
+            chosen.add(i);
+        }
+        chosen.addAll(rest.subList(0, Math.min(n - keep, rest.size())));
+        return chosen.stream().map(items::get).toList();
     }
 
     /** 넷플릭스 공식 한국 주간 TOP 10 (시리즈 · 영화). 가장 최근 주 기준. */
@@ -114,6 +258,20 @@ public class HomeRows {
                     items.stream().map(t -> rankById.get(t.id())).toList()));
         }
         return rows;
+    }
+
+    private static String any(String... codes) {
+        return "exists (select 1 from title_tag tt join tag on tag.id = tt.tag_id where tt.title_id = t.id "
+                + "and tag.code in (" + java.util.Arrays.stream(codes).map(c -> "'" + c + "'")
+                        .collect(java.util.stream.Collectors.joining(", ")) + "))";
+    }
+
+    private static String genre(String code) {
+        return "exists (select 1 from title_genre g where g.title_id = t.id and g.genre_code = '" + code + "')";
+    }
+
+    private static String provider(int id) {
+        return "exists (select 1 from title_provider tp where tp.title_id = t.id and tp.provider_id = " + id + ")";
     }
 
     private static String tag(String code) {
