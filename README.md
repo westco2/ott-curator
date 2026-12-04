@@ -25,7 +25,7 @@
 |---|---|
 | ![둘러보기](docs/screenshots/browse.png) | ![상세](docs/screenshots/detail.png) |
 | **리뷰 여론** (TMDB 사용자 리뷰 AI 분석) | **모바일** |
-| ![리뷰 여론](docs/screenshots/detail-reviews.png) | <img src="docs/screenshots/mobile-home.png" width="1850" alt="모바일 홈"> <img src="docs/screenshots/mobile-detail.png" width="185" alt="모바일 상세"> |
+| ![리뷰 여론](docs/screenshots/detail-reviews.png) | <img src="docs/screenshots/mobile-home.png" width="180" alt="모바일 홈"> <img src="docs/screenshots/mobile-detail.png" width="180" alt="모바일 상세"> |
 | **제작 · 출연 전체 보기** | **사람별 작품** (국내 OTT에서 볼 수 있는 것만) |
 | ![제작 · 출연](docs/screenshots/credits.png) | ![사람](docs/screenshots/person.png) |
 
