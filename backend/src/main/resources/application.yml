@@ -111,8 +111,12 @@ ott:
     wake-command: ${OTT_WORKER_WAKE_COMMAND:}   # web: 요청을 넣은 뒤 작업 서버를 깨우는 명령 (launchctl kickstart …)
     idle-exit: ${OTT_WORKER_IDLE_EXIT:2m}       # worker: 이만큼 할 일이 없으면 종료 (0이면 계속 켜 둠)
     run-on-start: true                           # 테스트에서는 끄고 직접 부른다
-  # 파이프라인 결과 · 실패 알림 (ntfy 주제 주소 등, 본문을 POST). 비어 있으면 로그만
+  # 파이프라인 결과 · 실패 알림. 텔레그램 봇(토큰 + chat id)이 있으면 그쪽으로,
+  # 아니면 notify-url(ntfy 주제 주소 등, 본문을 POST). 둘 다 비어 있으면 로그만
   notify-url: ${OTT_NOTIFY_URL:}
+  notify:
+    telegram-token: ${OTT_TELEGRAM_BOT_TOKEN:}
+    telegram-chat-id: ${OTT_TELEGRAM_CHAT_ID:${OTT_TELEGRAM_BOT_ID:}}   # 받는 사람(대화) id. 예전 이름 OTT_TELEGRAM_BOT_ID도 읽는다
 
 management:
   endpoints:
