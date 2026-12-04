@@ -140,6 +140,8 @@ test('휴대폰: 카드를 길게 누르면 상세로 가지 않고 표시 시�
   const sheet = page.getByRole('dialog')
   await expect(sheet).toBeVisible()
   await expect(page).toHaveURL(/\/$/)
+  // 셋째 줄: 평점 또는 "아직 평점 없음"
+  await expect(sheet.locator('.sheet-info')).toContainText(/IMDb|TMDB|아직 평점 없음/)
   await sheet.getByRole('button', { name: '좋아요' }).click()
   await sheet.getByRole('button', { name: '봤어요' }).click()
   await expect(sheet.getByRole('button', { name: '좋아요' })).toHaveAttribute('aria-pressed', 'true')
