@@ -7,5 +7,7 @@ cd $ROOT
 set -a; . ./.env; set +a
 export SERVER_ADDRESS=127.0.0.1          # 바깥에서는 tailscale serve로만 들어온다
 export OTT_WEB_DIST=$APP/dist             # 설치할 때 복사해 둔 화면 빌드 (개발 중 다시 빌드해도 운영 화면은 안 바뀐다)
-export OTT_SCHEDULE_ENABLED=${OTT_SCHEDULE_ENABLED:-true}   # 상시 운영이면 매일 자동 수집
+# 상시 운영은 매일 자동 수집. .env의 OTT_SCHEDULE_ENABLED는 개발(bootRun)용이라 false여도 여기서는 켠다
+# (끄려면 .env에 OTT_SERVICE_SCHEDULE_ENABLED=false)
+export OTT_SCHEDULE_ENABLED=${OTT_SERVICE_SCHEDULE_ENABLED:-true}
 exec /opt/homebrew/opt/openjdk@21/bin/java -Xmx2g -jar $APP/app.jar
