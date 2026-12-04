@@ -6,7 +6,7 @@ import { useProviders } from '../components/useProviders'
 
 /**
  * 사람 화면: 이 사람이 출연 · 참여한 작품 중 국내 OTT에서 볼 수 있는 것(우리 카탈로그)만 인기순 카드로.
- * 카드 위 작은 표시는 배역 또는 맡은 일. TMDB 전체 작품 수도 함께 보여 준다.
+ * 카드 제목 아래 한 줄은 배역 또는 맡은 일. TMDB 전체 작품 수도 함께 보여 준다.
  */
 export function PersonPage() {
   const id = Number(useParams().id)
@@ -33,11 +33,14 @@ export function PersonPage() {
         ? <p className="empty-hint muted">국내 OTT에서 볼 수 있는 작품이 아직 없어요.</p>
         : (
           <ul className="grid">
-            {p.titles.map(({ title, role }) => (
-              <TitleCardView key={title.id} title={title} providerById={byId} note={role} />
+            {p.titles.map(({ title, role, cast }) => (
+              <TitleCardView key={title.id} title={title} providerById={byId} role={cast ? `${voice(role)} 역` : role} />
             ))}
           </ul>
         )}
     </>
   )
 }
+
+/** TMDB 배역의 "(voice)"를 한글로 */
+const voice = (role: string) => role.replace(/\s*\(voice\)/gi, ' (목소리)')

@@ -1,13 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
-import { Bookmark, LogOut } from 'lucide-react'
+import { Bookmark, LogOut, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client'
 import { useAuth, useResetAfterAuth } from './useAuth'
+import { userColor } from './userColor'
 
-/** 사람마다 다른 색 (이름 첫 글자 동그라미) */
-const COLORS = ['#e5484d', '#4c9df0', '#30a46c', '#f5a524', '#8e4ec6', '#12a594', '#d6409f']
-const userColor = (id: number) => COLORS[(id - 1) % COLORS.length]
 
 /** 상단 오른쪽: 로그인했으면 이름 동그라미(누르면 메뉴), 아니면 로그인 버튼 */
 export function UserMenu() {
@@ -49,7 +47,8 @@ export function UserMenu() {
       {open && (
         <div className="user-dropdown" role="menu">
           <p className="user-name"><strong>{user.displayName}</strong> <span className="muted small">@{user.username}</span></p>
-          <Link role="menuitem" to="/my" onClick={() => setOpen(false)}><Bookmark size={16} aria-hidden /> 내 목록 · 계정</Link>
+          <Link role="menuitem" to="/my" onClick={() => setOpen(false)}><Bookmark size={16} aria-hidden /> 내 목록</Link>
+          <Link role="menuitem" to="/account" onClick={() => setOpen(false)}><UserRound size={16} aria-hidden /> 계정 관리</Link>
           <button role="menuitem" onClick={() => logout.mutate()} disabled={logout.isPending}><LogOut size={16} aria-hidden /> 로그아웃</button>
         </div>
       )}

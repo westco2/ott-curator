@@ -29,12 +29,12 @@ function CardRank({ pct, type }: { pct: number | null | undefined; type: TitleCa
 }
 
 /** 격자 · 검색 결과 · 내 목록 카드 */
-export function TitleCardView({ title, providerById, showType = true, note, dimDisliked = true }: {
+export function TitleCardView({ title, providerById, showType = true, role, dimDisliked = true }: {
   title: TitleCard
   providerById: Map<number, Provider>
   showType?: boolean
-  /** 포스터 왼쪽 위 작은 표시 (예: "봤어요", "2026-12-03 봄") */
-  note?: string
+  /** 제목 아래 한 줄 (사람 화면: 배역 · 맡은 일) */
+  role?: string
   /** 관심 없음 표시한 작품을 흐리게 (관심 없음 목록 자체에서는 끈다) */
   dimDisliked?: boolean
 }) {
@@ -53,11 +53,11 @@ export function TitleCardView({ title, providerById, showType = true, note, dimD
             <span className="muted">포스터 없음</span>
           )}
           {showType && <span className="badge">{title.type === 'MOVIE' ? '영화' : '드라마'}</span>}
-          {note && <span className="badge note">{note}</span>}
           {!canHover && <MarkBadges liked={marks.liked.has(title.id)} watched={marks.watched.has(title.id)} />}
         </div>
         <div className="body">
           <h2 title={title.originalTitle ?? undefined}>{title.titleKo ?? title.originalTitle}</h2>
+          {role && <p className="card-role" title={role}>{role}</p>}
           <p className="meta">{[year, ...title.genres.slice(0, 2)].filter(Boolean).join(' · ')}</p>
           <p className="card-scores">
             {imdb != null && <span>IMDb <b>{imdb.toFixed(1)}</b></span>}

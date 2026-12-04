@@ -148,22 +148,32 @@ function ChatRecommend({ storeKey }: { storeKey: string }) {
   )
 }
 
-/** 내가 표시한 작품 (최근 순) */
+/** 추천받기 옆에 보여 줄 최근 좋아요 수 (나머지는 내 목록에서) */
+const TASTE_PREVIEW = 8
+/** 관심 없음은 제목만 이만큼 */
+const DISLIKE_PREVIEW = 5
+
+/** 내 취향 요약: 최근 좋아요 몇 편과 관심 없음 몇 편만. 전체는 내 목록으로 */
 function MyTaste() {
   const reactions = useQuery({ queryKey: ['reactions'], queryFn: api.reactions })
   const liked = reactions.data?.filter((r) => r.reaction === 'LIKE') ?? []
   const disliked = reactions.data?.filter((r) => r.reaction === 'DISLIKE') ?? []
   return (
     <aside className="taste" aria-label="내 취향">
-      <h2><Heart size={18} aria-hidden /> 좋아요 <span className="muted">{liked.length}</span></h2>
+      <div className="taste-head">
+        <h2><Heart size={18} aria-hidden /> 좋아요 <span className="muted">{liked.length}</span></h2>
+        {liked.length > TASTE_PREVIEW && <Link to="/my" className="link-button small">모두 보기</Link>}
+      </div>
       {liked.length === 0 ? (
         <p className="muted small">작품 상세에서 좋아요를 누르면 비슷한 작품을 더 추천해요.</p>
       ) : (
         <ul className="taste-list">
-          {liked.map(({ title }) => (
+          {liked.slice(0, TASTE_PREVIEW).map(({ title }) => (
             <li key={title.id}>
               <Link to={`/title/${title.id}`} title={title.titleKo ?? title.originalTitle ?? undefined}>
-                {title.posterPath && <img src={`${TMDB_IMAGE}/w154${title.posterPath}`} alt={title.titleKo ?? ''} loading="lazy" />}
+                {title.posterPath
+                  ? <img src={`${TMDB_IMAGE}/w154${title.posterPath}`} alt={title.titleKo ?? ''} loading="lazy" />
+                  : <span className="taste-noposter">{title.titleKo ?? title.originalTitle}</span>}
               </Link>
             </li>
           ))}
@@ -174,9 +184,10 @@ function MyTaste() {
         <p className="muted small">관심 없음으로 표시한 작품은 추천하지 않아요.</p>
       ) : (
         <p className="small">
-          {disliked.map(({ title }, i) => (
+          {disliked.slice(0, DISLIKE_PREVIEW).map(({ title }, i) => (
             <span key={title.id}>{i > 0 && ', '}<Link to={`/title/${title.id}`}>{title.titleKo ?? title.originalTitle}</Link></span>
           ))}
+          {disliked.length > DISLIKE_PREVIEW && <span className="muted"> 외 {disliked.length - DISLIKE_PREVIEW}편</span>}
         </p>
       )}
     </aside>

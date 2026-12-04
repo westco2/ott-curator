@@ -226,7 +226,8 @@ export type PersonPage = {
   profilePath: string | null
   knownFor: string | null
   totalWorks: number
-  titles: { title: TitleCard; role: string }[]
+  /** role: 출연이면 배역(cast true), 아니면 맡은 일(감독 · 각본 …). 둘 다면 " · "로 이어서 */
+  titles: { title: TitleCard; role: string; cast: boolean }[]
 }
 
 export const api = {

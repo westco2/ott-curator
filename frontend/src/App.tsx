@@ -10,6 +10,7 @@ import { LoginPage } from './pages/LoginPage'
 import { SignupPage } from './pages/SignupPage'
 import { UserMenu } from './components/UserMenu'
 import { MyPage } from './pages/MyPage'
+import { AccountPage } from './pages/AccountPage'
 import { PersonPage } from './pages/PersonPage'
 import { RecommendPage } from './pages/RecommendPage'
 import { SearchPage } from './pages/SearchPage'
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="search" element={<SearchPage />} />
         <Route path="recommend" element={<RecommendPage />} />
         <Route path="my" element={<MyPage />} />
+        <Route path="account" element={<AccountPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />
         <Route path="title/:id" element={<TitlePage />} />

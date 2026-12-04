@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, Check, Heart } from 'lucide-react'
+import { Ban, Check, ChevronRight, Heart, UserRound } from 'lucide-react'
+import { Link } from 'react-router'
 import { useState } from 'react'
 import { api, type LibraryItem } from '../api/client'
 import { ProviderLogo } from '../components/ProviderLogo'
@@ -15,7 +16,7 @@ const TABS: { key: Tab; label: string; icon: typeof Heart; empty: string }[] = [
   { key: 'disliked', label: '관심 없음', icon: Ban, empty: '관심 없음 표시한 작품은 추천에서 빠지고, 다른 목록에서는 흐리게 보여요.' },
 ]
 
-/** 내 목록: 구독 OTT 설정 + 좋아요 · 봤어요 · 관심 없음 + 계정 */
+/** 내 목록: 구독 OTT 설정 + 좋아요 · 봤어요 · 관심 없음 (계정은 /account) */
 export function MyPage() {
   const { user, ready } = useAuth()
   if (!ready) return null
@@ -51,37 +52,14 @@ function MyLibrary() {
       )}
       <ul className="grid">
         {items.map((item) => (
-          <TitleCardView key={item.title.id} title={item.title} providerById={byId} dimDisliked={tab !== 'disliked'}
-            note={tab === 'liked' && item.watchedAt ? '봤어요' : tab === 'watched' && item.watchedAt ? `${item.watchedAt.slice(0, 10)} 봄` : undefined} />
+          <TitleCardView key={item.title.id} title={item.title} providerById={byId} dimDisliked={tab !== 'disliked'} />
         ))}
       </ul>
-      {isDemo ? <p className="muted small demo-note">체험 계정이에요. 누른 표시는 매일 새벽 처음 상태로 돌아가요.</p> : <Account />}
+      {isDemo && <p className="muted small demo-note">체험 계정이에요. 누른 표시는 매일 새벽 처음 상태로 돌아가요.</p>}
+      <Link to="/account" className="account-row my-account-link">
+        <UserRound size={18} aria-hidden /> 계정 관리 <ChevronRight size={18} className="muted" aria-hidden />
+      </Link>
     </>
-  )
-}
-
-/** 계정: 비밀번호 바꾸기 */
-function Account() {
-  const [current, setCurrent] = useState('')
-  const [next, setNext] = useState('')
-  const change = useMutation({
-    mutationFn: () => api.changePassword(current, next),
-    onSuccess: () => {
-      setCurrent('')
-      setNext('')
-    },
-  })
-  return (
-    <section className="account" aria-labelledby="account-title">
-      <h2 id="account-title">계정</h2>
-      <form className="password-form" onSubmit={(e) => { e.preventDefault(); change.mutate() }}>
-        <input type="password" placeholder="현재 비밀번호" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required aria-label="현재 비밀번호" />
-        <input type="password" placeholder="새 비밀번호 (8자 이상)" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={8} required aria-label="새 비밀번호" />
-        <button className="secondary-button" disabled={change.isPending}>비밀번호 바꾸기</button>
-      </form>
-      {change.isSuccess && <p className="small" role="status">비밀번호를 바꿨어요.</p>}
-      {change.isError && <p className="error-text" role="alert">{change.error.message}</p>}
-    </section>
   )
 }
 

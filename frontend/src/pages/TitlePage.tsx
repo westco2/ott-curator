@@ -297,7 +297,9 @@ function People({ titleId, people }: { titleId: number; people: TitleView['credi
     <section>
       <div className="section-head">
         <h2>제작 · 출연</h2>
-        <button className="link-button" onClick={() => setOpen(true)} aria-haspopup="dialog">전체 보기</button>
+        {/* 휴대폰에서 사람이 많아 아래 "전체 출연 · 제작진 보기" 버튼이 나오면 이 링크는 숨긴다 (같은 버튼이 두 곳에 있지 않게) */}
+        <button className={`link-button people-all${people.length > PEOPLE_PREVIEW ? ' has-more' : ''}`} onClick={() => setOpen(true)}
+          aria-haspopup="dialog">전체 보기</button>
       </div>
       <ul className="people preview">
         {people.map((c, i) => (

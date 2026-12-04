@@ -134,7 +134,7 @@ public final class PeopleMapper {
     /** 같은 작품에 출연도 하고 감독도 했으면 한 줄로 ("감독 · 배역") */
     private static void add(Map<String, Work> works, Work w) {
         works.merge(w.type() + ":" + w.tmdbId(), w, (a, b) -> a.role().equals(b.role()) ? a
-                : new Work(a.type(), a.tmdbId(), a.role() + " · " + b.role(), a.cast() || b.cast(), a.popularity()));
+                : new Work(a.type(), a.tmdbId(), a.role() + " · " + b.role(), a.cast() && b.cast(), a.popularity()));   // 배역만일 때만 cast (화면이 "… 역"을 붙인다)
     }
 
     private static boolean isSkipped(JsonNode c, TitleType type) {

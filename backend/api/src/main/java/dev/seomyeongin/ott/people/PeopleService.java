@@ -38,7 +38,8 @@ public class PeopleService {
             List<PersonTitle> titles) {
     }
 
-    public record PersonTitle(TitleCard title, String role) {
+    /** cast: 배역만이면 true (role이 배역 이름), 맡은 일(감독 · 각본 …)이 섞이면 false */
+    public record PersonTitle(TitleCard title, String role, boolean cast) {
     }
 
     private record Entry(Object value, Instant at) {
@@ -106,7 +107,10 @@ public class PeopleService {
                 "t.tmdb_popularity desc nulls last, t.id",
                 Map.of("movies", movies.isEmpty() ? List.of(-1) : movies, "tv", tv.isEmpty() ? List.of(-1) : tv),
                 works.size(), 0);
-        return cards.stream().map(c -> new PersonTitle(c, byKey.get(c.type() + ":" + c.tmdbId()).role())).toList();
+        return cards.stream().map(c -> {
+            Work w = byKey.get(c.type() + ":" + c.tmdbId());
+            return new PersonTitle(c, w.role(), w.cast());
+        }).toList();
     }
 
     @SuppressWarnings("unchecked")
