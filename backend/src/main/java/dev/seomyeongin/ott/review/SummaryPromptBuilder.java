@@ -98,7 +98,7 @@ public class SummaryPromptBuilder {
                         select distinct on (h) a.sentiment, h, a.confidence, a.review_id
                         from review_analysis a join review_raw r on r.id = a.review_id
                         cross join lateral unnest(a.highlights) h
-                        where r.title_id = ? and r.excluded_reason is null and not a.spoiler
+                        where r.title_id = ? and r.excluded_reason is null and not a.spoiler and a.sentiment <> 'NONE'
                         order by h, a.confidence desc, a.review_id
                     )
                     select sentiment, h from distinct_highlights

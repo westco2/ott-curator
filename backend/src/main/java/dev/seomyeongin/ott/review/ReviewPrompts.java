@@ -11,13 +11,20 @@ import java.util.Map;
  */
 public final class ReviewPrompts {
 
-    public static final int REVIEW_PROMPT_VERSION = 1;
+    /** 2: 의견 없음(NONE) 추가, 가벼운 단점이 붙은 호평은 POSITIVE로 (재판정 모델이 혼합으로 깎던 문제) */
+    public static final int REVIEW_PROMPT_VERSION = 2;
 
     public static final String REVIEW_SYSTEM = """
             너는 영화 · 드라마 리뷰 감성 분석기다. 리뷰는 영어 등 여러 언어일 수 있다.
             [리뷰 N]으로 구분된 각 리뷰마다 결과를 하나씩 만들고, index에 N을 넣는다.
 
-            - sentiment: POSITIVE | NEGATIVE | MIXED. 장점과 단점이 비슷한 비중이면 MIXED.
+            - sentiment: POSITIVE | NEGATIVE | MIXED | NONE
+              - 전체적으로 호평 · 추천이면 POSITIVE. "조금 느리지만 좋다", "길지만 볼 만하다"처럼 가벼운 단점이 붙어도 POSITIVE.
+                별점이 3.5/5, 7/10, B- 이상이면 대개 POSITIVE.
+              - 전체적으로 혹평이면 NEGATIVE. 칭찬이 한두 마디 섞여도 결론이 부정이면 NEGATIVE.
+              - 장점과 단점이 정말 비슷한 비중이거나 "그저 그렇다 · 무난하다"가 결론이면 MIXED.
+              - 작품에 대한 평가가 없으면 NONE: 줄거리 · 시놉시스만 소개, 블로그 · 팟캐스트 홍보 링크, 노래 가사,
+                작품과 관계없는 이야기, 스팸. 이때 score는 0, aspects와 highlights는 비운다.
             - score: -1.0(매우 부정) ~ 1.0(매우 긍정)
             - confidence: 판단 확신도 0~1. 반어법, 아주 짧은 리뷰, 작품을 모르면 이해하기 어려운 맥락이면 낮게 준다.
             - ambiguityReason: 모호하면 SARCASM | MIXED | TOO_SHORT | CONTEXT, 아니면 NONE

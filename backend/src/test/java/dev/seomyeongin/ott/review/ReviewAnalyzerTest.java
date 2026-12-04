@@ -125,6 +125,15 @@ class ReviewAnalyzerTest {
     }
 
     @Test
+    void 재판정이_긍정을_혼합으로만_바꿀_때는_로컬_판정을_둔다() {
+        assertThat(ReviewAnalyzer.keepLocal(Sentiment.POSITIVE, Sentiment.MIXED)).isTrue();
+        assertThat(ReviewAnalyzer.keepLocal(Sentiment.POSITIVE, Sentiment.NEGATIVE)).isFalse();
+        assertThat(ReviewAnalyzer.keepLocal(Sentiment.MIXED, Sentiment.POSITIVE)).isFalse();
+        assertThat(ReviewAnalyzer.keepLocal(Sentiment.NEGATIVE, Sentiment.MIXED)).isFalse();
+        assertThat(ReviewAnalyzer.keepLocal(Sentiment.POSITIVE, Sentiment.NONE)).isFalse();
+    }
+
+    @Test
     void 아주_긴_리뷰는_앞뒤를_남기고_자른다() {
         ReviewAnalyzer analyzer = new ReviewAnalyzer(local, claude, props(Escalation.CLAUDE, 30));
         String text = "A".repeat(50) + "END";

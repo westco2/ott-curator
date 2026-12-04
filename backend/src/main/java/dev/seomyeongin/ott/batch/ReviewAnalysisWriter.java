@@ -65,8 +65,10 @@ public class ReviewAnalysisWriter implements ItemWriter<ReviewAnalysisWriter.Ite
         }
         List<Row> rows = new ArrayList<>(items.size());
         for (int i = 0; i < items.size(); i++) {
-            rows.add(new Row(items.get(i), remote.get(i), analyzer.escalationModel(), "DONE",
-                    locals.get(i).sentiment().name()));
+            String local = locals.get(i).sentiment().name();
+            rows.add(ReviewAnalyzer.keepLocal(locals.get(i).sentiment(), remote.get(i).sentiment())
+                    ? new Row(items.get(i), null, analyzer.localModel(), "DONE", local)
+                    : new Row(items.get(i), remote.get(i), analyzer.escalationModel(), "DONE", local));
         }
         return rows;
     }
@@ -79,10 +81,20 @@ public class ReviewAnalysisWriter implements ItemWriter<ReviewAnalysisWriter.Ite
         return rows;
     }
 
+    /** verdict가 null이면 저장된 로컬 판정을 그대로 두고 재판정만 끝났다고 표시한다 ({@link ReviewAnalyzer#keepLocal}) */
     record Row(Item item, ReviewVerdict verdict, String model, String escalation, String localSentiment) {
     }
 
-    void save(List<Row> rows) {
+    void save(List<Row> all) {
+        List<Row> kept = all.stream().filter(r -> r.verdict() == null).toList();
+        jdbc.batchUpdate("update review_analysis set escalation = ?, local_sentiment = ?, model = ?, analyzed_at = now()"
+                + " where review_id = ?", kept, kept.size(), (ps, r) -> {
+                    ps.setString(1, r.escalation());
+                    ps.setString(2, r.localSentiment());
+                    ps.setString(3, r.model());
+                    ps.setLong(4, r.item().reviewId());
+                });
+        List<Row> rows = all.stream().filter(r -> r.verdict() != null).toList();
         jdbc.batchUpdate("""
                 insert into review_analysis (review_id, content_hash, sentiment, score, confidence, ambiguity_reason,
                     aspects, highlights, spoiler, model, prompt_version, escalation, local_sentiment, analyzed_at)

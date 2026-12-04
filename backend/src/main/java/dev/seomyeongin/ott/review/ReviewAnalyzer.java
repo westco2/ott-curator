@@ -45,6 +45,15 @@ public class ReviewAnalyzer {
         return llm.escalation() != OttProperties.Llm.Escalation.NONE && v.confidence() < llm.escalationThreshold();
     }
 
+    /**
+     * 재판정 결과 대신 로컬 결과를 그대로 둘 경우: 로컬은 긍정, 재판정은 혼합.
+     * 직접 정답을 붙여 본 표본(2026-12-04)에서 재판정 모델(Qwen)이 가벼운 단점이 붙은 호평을 혼합으로 깎았고,
+     * 이 경우는 로컬(Gemma)이 14건 중 11건 맞았다. 다른 불일치는 대부분 재판정 모델이 맞았다.
+     */
+    public static boolean keepLocal(ReviewVerdict.Sentiment local, ReviewVerdict.Sentiment remote) {
+        return local == ReviewVerdict.Sentiment.POSITIVE && remote == ReviewVerdict.Sentiment.MIXED;
+    }
+
     /** 지금 재판정 모델을 쓸 수 있는가 (Claude는 API 키가 있어야 한다) */
     public boolean canEscalate() {
         return switch (llm.escalation()) {

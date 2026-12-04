@@ -18,7 +18,8 @@ public record ReviewVerdict(
         @JsonPropertyDescription("핵심 의견을 원문을 베끼지 말고 한국어로 짧게 바꿔 쓴 것, 최대 2개") List<String> highlights,
         @JsonPropertyDescription("줄거리 핵심이나 결말을 누설하면 true") boolean spoiler) {
 
-    public enum Sentiment { POSITIVE, NEGATIVE, MIXED }
+    /** NONE: 의견 없음 (줄거리 소개 · 홍보 · 관계없는 글). 집계에서 뺀다 */
+    public enum Sentiment { POSITIVE, NEGATIVE, MIXED, NONE }
 
     public enum AmbiguityReason { NONE, SARCASM, MIXED, TOO_SHORT, CONTEXT }
 

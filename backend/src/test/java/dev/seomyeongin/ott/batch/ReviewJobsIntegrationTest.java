@@ -120,6 +120,26 @@ class ReviewJobsIntegrationTest {
     }
 
     @Test
+    void 의견_없는_글은_집계에서_빼고_재판정이_긍정을_혼합으로_깎으면_로컬_판정을_둔다() throws Exception {
+        review("r7", "Synopsis: a poor family schemes to become employed by a wealthy household. Read more at example.com");
+        given(claude.available()).willReturn(true);
+        given(claude.generate(any())).willAnswer(inv -> answer(inv.getArgument(0), 0.9, 0.9, Sentiment.MIXED));
+
+        JobExecution e = runAndWait(ReviewAnalyzeJobConfig.JOB_NAME, null);
+        assertThat(e.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+
+        assertThat(analysis("r7")).containsEntry("sentiment", "NONE").containsEntry("escalation", "NONE");
+        // r4: 로컬 긍정(확신 낮음) → 재판정 혼합 → 로컬 판정 유지, 재판정은 끝난 것으로
+        assertThat(analysis("r4")).containsEntry("sentiment", "POSITIVE").containsEntry("escalation", "DONE")
+                .containsEntry("local_sentiment", "POSITIVE").containsEntry("model", "gemma4:26b")
+                .containsEntry("aspects", "{}");
+        Map<String, Object> summary = jdbc.queryForMap("select * from title_review_summary where title_id = ?", movie);
+        assertThat(summary).containsEntry("review_count", 4).containsEntry("positive_count", 3)
+                .containsEntry("negative_count", 1).containsEntry("mixed_count", 0);
+        assertThat(summary.get("languages").toString()).isEqualTo("{\"en\": 4}");
+    }
+
+    @Test
     void 한줄평은_한_번만_만들고_입력이_같으면_다시_만들지_않는다() throws Exception {
         runAndWait(ReviewAnalyzeJobConfig.JOB_NAME, null);
 
@@ -159,10 +179,16 @@ class ReviewJobsIntegrationTest {
         Matcher m = REVIEW.matcher(req.user());
         while (m.find()) {
             String text = m.group(2);
-            Sentiment s = forced != null ? forced : text.contains("hate") ? Sentiment.NEGATIVE : Sentiment.POSITIVE;
+            Sentiment s = forced != null ? forced : text.startsWith("Synopsis") ? Sentiment.NONE
+                    : text.contains("hate") ? Sentiment.NEGATIVE : Sentiment.POSITIVE;
             double confidence = text.contains("sarcasm") ? unsure : confident;
             List<AspectOpinion> aspects = text.contains("acting") || text.contains("love")
                     ? List.of(new AspectOpinion(Aspect.ACTING, 1)) : List.of();
+            if (s == Sentiment.NONE) {
+                results.add(new ReviewVerdict(Integer.parseInt(m.group(1)), s, 0, confidence, AmbiguityReason.NONE,
+                        List.of(), List.of(), false));
+                continue;
+            }
             results.add(new ReviewVerdict(Integer.parseInt(m.group(1)), s, s == Sentiment.POSITIVE ? 0.8 : -0.7,
                     confidence, AmbiguityReason.NONE, aspects, List.of(s == Sentiment.POSITIVE ? "연기가 좋음" : "결말이 늘어짐"),
                     false));

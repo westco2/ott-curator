@@ -191,6 +191,7 @@ public class ReviewAnalyzeJobConfig {
     // ---- 4. 집계
 
     /**
+     * 의견 없음(NONE: 줄거리 소개 · 홍보 등)은 리뷰 수 · 비율 · 측면 · 언어 어디에도 넣지 않는다.
      * 긍정 비율 = (긍정 + 혼합/2) / 전체. Wilson 하한(95%)은 리뷰가 적을수록 낮게 잡혀 과대평가를 막는다.
      * 리뷰 3개 이상인 작품만 품질점수에 20% 반영한다 (qualityStep과 같은 식).
      */
@@ -205,7 +206,7 @@ public class ReviewAnalyzeJobConfig {
                            count(*) filter (where a.sentiment = 'NEGATIVE') as neg,
                            count(*) filter (where a.sentiment = 'MIXED') as mix
                     from review_analysis a join review_raw r on r.id = a.review_id
-                    where r.excluded_reason is null
+                    where r.excluded_reason is null and a.sentiment <> 'NONE'
                     group by r.title_id
                 ),
                 ratio as (
@@ -218,7 +219,7 @@ public class ReviewAnalyzeJobConfig {
                            count(*) filter (where e.value::int = 0) as neu
                     from review_analysis a join review_raw r on r.id = a.review_id
                     cross join jsonb_each(a.aspects) e
-                    where r.excluded_reason is null
+                    where r.excluded_reason is null and a.sentiment <> 'NONE'
                     group by r.title_id, e.key
                 ),
                 aspects as (
@@ -229,7 +230,7 @@ public class ReviewAnalyzeJobConfig {
                     select title_id, jsonb_object_agg(lang, c) as j
                     from (select r.title_id, coalesce(r.lang, 'other') as lang, count(*) as c
                           from review_analysis a join review_raw r on r.id = a.review_id
-                          where r.excluded_reason is null group by 1, 2) x
+                          where r.excluded_reason is null and a.sentiment <> 'NONE' group by 1, 2) x
                     group by title_id
                 )
                 select r.title_id, r.n, r.pos, r.neg, r.mix, round(r.p, 4),
@@ -250,7 +251,7 @@ public class ReviewAnalyzeJobConfig {
                     positive_ratio = null, wilson = null, aspects = '{}', languages = '{}', stats_updated_at = now()
                 where s.review_count > 0 and not exists (
                     select 1 from review_analysis a join review_raw r on r.id = a.review_id
-                    where r.title_id = s.title_id and r.excluded_reason is null);
+                    where r.title_id = s.title_id and r.excluded_reason is null and a.sentiment <> 'NONE');
 
                 update title_quality q
                 set review_wilson = case when s.review_count >= 3 then s.wilson end
