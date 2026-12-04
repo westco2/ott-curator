@@ -118,18 +118,55 @@ public class TmdbCollectJobConfig {
                 .build();
     }
 
+    /** 오늘 목록과 저장된 OTT 정보가 달라 그날 상세를 다시 받는 작품 수 상한 (목록이 이상하게 와도 폭주하지 않게) */
+    static final int MAX_CHANGED_PER_RUN = 3000;
+
     @Bean
     @StepScope
     ListItemReader<TitleRef> titlesToFetchReader() {
         Instant staleBefore = Instant.now().minus(props.tmdb().detailRefreshDays(), ChronoUnit.DAYS);
+        List<Long> changed = providerChanged();
         List<TitleRef> refs = jdbc.query("""
                 select id, type, tmdb_id from title
-                where detail_fetched_at is null or detail_fetched_at < ?
-                order by detail_fetched_at nulls first, tmdb_popularity desc nulls last
+                where detail_fetched_at is null or detail_fetched_at < ? or id = any(?)
+                order by detail_fetched_at is null desc, id = any(?) desc, detail_fetched_at, tmdb_popularity desc nulls last
                 """, (rs, i) -> new TitleRef(rs.getLong(1), TitleType.valueOf(rs.getString(2)), rs.getInt(3)),
-                java.sql.Timestamp.from(staleBefore));
-        log.info("상세 수집 대상 {}건", refs.size());
+                java.sql.Timestamp.from(staleBefore), changed.toArray(Long[]::new), changed.toArray(Long[]::new));
+        log.info("상세 수집 대상 {}건 (그중 OTT가 바뀐 것 같은 작품 {}건)", refs.size(), changed.size());
         return new ListItemReader<>(refs);
+    }
+
+    /**
+     * 오늘 받은 OTT 목록과 저장된 OTT 정보가 다른 작품 (상세를 7일마다 다시 받기 전에 OTT 추가 · 종료를 반영하려고).
+     * <ul>
+     *   <li>들어옴: 이번 목록에 있는데 저장된 그 OTT 정보가 없다</li>
+     *   <li>내려감: 저장된 그 OTT 정보(목록과 같은 이용 방식: 구독 등)가 있는데, 끝까지 받은 이번 목록에 없다</li>
+     * </ul>
+     * 실제로 바뀌었는지는 상세(작품별 OTT 정보)를 다시 받아 확인한다. 오늘 이미 상세를 받은 작품은 빼서 매일 반복되지 않게 한다.
+     * DB 안의 비교라 몇십 ms면 끝난다.
+     */
+    List<Long> providerChanged() {
+        String[] monetizations = java.util.Arrays.stream(props.tmdb().monetizationTypes().split("[|,]"))
+                .map(s -> s.strip().toUpperCase()).filter(s -> !s.isEmpty()).toArray(String[]::new);
+        return jdbc.queryForList("""
+                with runs as (select provider_id, type, started_at, complete from discover_run
+                              where finished_at is not null and finished_at > now() - interval '20 hours'),
+                added as (
+                    select s.title_id from discover_seen s join title t on t.id = s.title_id
+                    join runs r on r.provider_id = s.provider_id and r.type = t.type and s.seen_at >= r.started_at
+                    where not exists (select 1 from title_provider tp where tp.title_id = s.title_id and tp.provider_id = s.provider_id)),
+                removed as (
+                    select tp.title_id from title_provider tp join title t on t.id = tp.title_id
+                    join runs r on r.provider_id = tp.provider_id and r.type = t.type and r.complete
+                    where tp.monetization = any(?)
+                      and not exists (select 1 from discover_seen s where s.title_id = tp.title_id
+                                      and s.provider_id = tp.provider_id and s.seen_at >= r.started_at))
+                select id from title
+                where id in (select title_id from added union select title_id from removed)
+                  and detail_fetched_at is not null and detail_fetched_at < now() - interval '20 hours'
+                order by tmdb_popularity desc nulls last
+                limit ?
+                """, Long.class, monetizations, MAX_CHANGED_PER_RUN);
     }
 
     private ItemProcessor<TitleRef, TitleDetail> detailProcessor() {

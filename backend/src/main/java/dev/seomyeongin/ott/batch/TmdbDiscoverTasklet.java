@@ -52,8 +52,15 @@ class TmdbDiscoverTasklet implements Tasklet {
         }
 
         Target target = targets.get(index);
+        if (page == 1) {
+            jdbc.update("""
+                    insert into discover_run (provider_id, type, started_at) values (?, ?, now())
+                    on conflict (provider_id, type) do update set started_at = now(), finished_at = null, complete = false
+                    """, target.providerId(), target.type().name());
+        }
         DiscoverPage result = tmdb.discover(target.type(), target.providerId(), page);
         upsertStubs(target.type(), result.results());
+        markSeen(target, result.results());
         contribution.incrementReadCount();
         contribution.incrementWriteCount(result.results().size());
 
@@ -65,6 +72,8 @@ class TmdbDiscoverTasklet implements Tasklet {
             }
             log.info("provider {} {} 완료: {}페이지, {}건", target.providerId(), target.type(), lastPage,
                     result.totalResults());
+            jdbc.update("update discover_run set finished_at = now(), complete = ? where provider_id = ? and type = ?",
+                    result.totalPages() <= maxPages, target.providerId(), target.type().name());
             ctx.putInt(TARGET_INDEX, index + 1);
             ctx.putInt(PAGE, 1);
         } else {
@@ -77,6 +86,19 @@ class TmdbDiscoverTasklet implements Tasklet {
         return jdbc.queryForList("select id from provider where enabled order by id", Integer.class).stream()
                 .flatMap(id -> java.util.Arrays.stream(TitleType.values()).map(t -> new Target(id, t)))
                 .toList();
+    }
+
+    /** 이 OTT 목록에서 본 작품 (저장된 OTT 정보와 비교해 바뀐 작품을 찾는 데 쓴다) */
+    private void markSeen(Target target, List<DiscoverItem> items) {
+        jdbc.batchUpdate("""
+                insert into discover_seen (title_id, provider_id, seen_at)
+                select id, ?, now() from title where type = ? and tmdb_id = ?
+                on conflict (title_id, provider_id) do update set seen_at = now()
+                """, items, items.size(), (ps, it) -> {
+                    ps.setInt(1, target.providerId());
+                    ps.setString(2, target.type().name());
+                    ps.setInt(3, it.id());
+                });
     }
 
     private void upsertStubs(TitleType type, List<DiscoverItem> items) {
