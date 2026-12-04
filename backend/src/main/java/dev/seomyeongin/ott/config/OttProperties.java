@@ -38,8 +38,8 @@ public record OttProperties(
     public record Imdb(boolean enabled, String ratingsUrl, String episodesUrl, Path dataDir) {
     }
 
-    public record Schedule(boolean enabled, String tmdbCron, String imdbCron, String normalizeCron, String reviewCron,
-            String summaryCron) {
+    /** 새벽 파이프라인: pipelineAt 이후 그날 한 번 (놓쳤으면 작업 서버가 켜질 때 따라잡는다) */
+    public record Schedule(boolean enabled, java.time.LocalTime pipelineAt) {
     }
 
     /**

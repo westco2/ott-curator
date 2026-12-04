@@ -44,8 +44,8 @@ flowchart LR
     WD["위키데이터<br/>수상 기록"]
   end
   subgraph MAC["맥미니 (launchd 상시 운영)"]
-    BATCH["Spring Batch 잡 (매일 새벽)<br/>수집 → 정규화 → 리뷰 분석 → 한줄평 → 임베딩"]
-    API["Spring Boot API<br/>+ React 화면 제공"]
+    BATCH["작업 서버: Spring Batch (새벽 파이프라인)<br/>수집 → IMDb → 정리 → 넷플릭스 → 리뷰 분석 → 한줄평 → 임베딩<br/>할 일이 없으면 스스로 꺼짐"]
+    API["웹 서버: Spring Boot API<br/>+ React 화면 제공"]
     DB[("PostgreSQL 17<br/>pgvector · pg_trgm")]
     LLM["Ollama 로컬 LLM<br/>Gemma 4 · Qwen · bge-m3"]
   end
@@ -56,6 +56,8 @@ flowchart LR
   BATCH -.-> CLAUDE
   API <--> DB
   API <--> LLM
+  API -. "잡 요청 (job_request)" .-> BATCH
+  BATCH -. "홈 캐시 비우기 (NOTIFY)" .-> API
   WEB -- "Tailscale" --> API
 ```
 
@@ -98,7 +100,7 @@ flowchart LR
 ```
 backend/            Spring Boot API + 수집 배치 (port 8097)
 frontend/           Vite React (개발 5175, /api는 8097로 프록시) · e2e/ Playwright
-scripts/macos/      상시 운영 설치 · 실행 스크립트
+scripts/macos/      상시 운영 설치 · 실행 스크립트 (웹 서버 run.sh · 작업 서버 run-worker.sh)
 scripts/step0/      Step 0 검증 스크립트
 .github/workflows/  CI
 docker-compose.yml  PostgreSQL + pgvector (port 5435)
@@ -127,19 +129,42 @@ npm install && npm run dev                  # http://localhost:5175
 ## 상시 운영 (맥미니)
 
 ```bash
-./scripts/macos/install-service.sh     # 설치 · 새 버전 배포 (다시 실행해도 됨)
-./scripts/macos/uninstall-service.sh   # 되돌리기
+./scripts/macos/install-service.sh        # 전체: 웹 서버 다시 시작 + 작업 서버 등록 (다시 실행해도 됨)
+./scripts/macos/install-service.sh web    # 웹 서버만 (배치는 계속 돈다)
+./scripts/macos/install-service.sh ui     # 화면만 바꿔 끼움 (서버를 다시 켜지 않는다)
+./scripts/macos/uninstall-service.sh      # 되돌리기
 ```
 
-- 백엔드를 launchd(로그인하면 자동 시작 · 죽으면 다시 시작)로 `127.0.0.1:8097`에 띄우고, 화면 빌드도 같은 주소에서 제공한다(`OTT_WEB_DIST`).
+같은 jar를 역할(`OTT_ROLE`)만 바꿔 두 개로 띄운다. 긴 배치(리뷰 재분석은 몇 시간)가 돌아도 화면 · API는 언제든 다시 배포할 수 있게.
+
+| | 웹 서버 (`web`) | 작업 서버 (`worker`) |
+|---|---|---|
+| 하는 일 | 화면 · API · 로그인 · 추천 채팅 | 새벽 파이프라인 · 관리 API로 요청한 잡 |
+| 주소 | `127.0.0.1:8097` (tailscale serve로 바깥에) | `127.0.0.1:8098` (바깥에 열지 않음) |
+| launchd | `dev.seomyeongin.ott-curator`, 항상 켜짐 | `…-worker`, 새벽 4시 · 로그인할 때 · 잡 요청이 오면 켜지고 할 일이 없으면 2분 뒤 꺼짐 |
+| 다시 시작 | 언제든 | 배치가 쉴 때만 (배포 스크립트가 일하는 중이면 건드리지 않는다) |
+
+- **새벽 파이프라인**(`NightlyPipeline`): 수집 → IMDb → 정리 → 넷플릭스 → 리뷰 분석 → 한줄평 → 임베딩(일요일엔 수상 기록을 맨 앞에)을
+  앞 잡이 끝나야 다음 순서로. 하나가 실패해도 나머지는 돈다. 하루 한 번 04:00 이후 → 그 시각에 맥미니가 꺼져 있었으면 켜질 때 따라잡고,
+  중간에 꺼지면 끝낸 잡은 건너뛰고 이어서(`pipeline_run`). 같은 잡이 이미 돌고 있으면(예: 관리 API로 시작한 긴 재분석) 끝나길 기다린다.
+- **잡 요청**: 웹 서버의 관리 API는 잡을 직접 돌리지 않고 `job_request`에 넣은 뒤 작업 서버를 깨운다(`launchctl kickstart`).
+  작업 서버는 하나씩 끝까지 실행한다 → 긴 잡과 파이프라인이 겹치지 않는다.
+- **서버끼리 알리기는 Postgres로**: 배치가 홈에 보일 데이터를 바꾸면 `NOTIFY home_changed` → 웹 서버가 `LISTEN`하다가 홈 캐시를 비운다.
+  잡을 실행하는 서버는 advisory lock으로 하나만. 작업 서버가 뜰 때 지난번에 끊긴 실행(STARTED로 남은 것)을 FAILED로 정리 → `restart`로 이어서.
+  웹 서버 1대 · 사용자 몇 명이라 Redis 없이 Postgres 하나로 충분하다 (웹 서버를 여러 대로 늘리면 세션 · 캐시 공유용으로 검토).
+- **알림**: `.env`에 `OTT_NOTIFY_URL`(예: ntfy 주제 주소)을 넣으면 파이프라인 결과 · 실패를 보낸다. 비어 있으면 로그만.
+- **DB 마이그레이션은 추가만**: 웹 서버만 새로 배포할 때 작업 서버는 예전 코드로 돌 수 있다. 컬럼 삭제 · 이름 변경은 배치가 쉴 때 배포
+  (작업 서버가 일하는 중에 새 마이그레이션이 있으면 배포 스크립트가 멈춘다, `--force`로 무시).
+- 웹 서버는 launchd(로그인하면 자동 시작 · 죽으면 다시 시작)로 `127.0.0.1:8097`에 띄우고, 화면 빌드도 같은 주소에서 제공한다(`OTT_WEB_DIST`).
 - 빌드한 jar와 화면은 `~/Library/Application Support/ott-curator`로 복사해서 돌린다 → 개발 중 다시 빌드해도 운영 화면은 그대로.
 - 바깥 주소는 `tailscale serve` → Tailscale에 로그인한 기기에서 `https://mini-macmini.tail3e34a3.ts.net`(HTTPS, Tailscale이 인증서 자동 발급 · 갱신)
   또는 `http://mini-macmini:8097`. 서버 자체는 127.0.0.1에만 열린다. 안드로이드 Chrome은 HTTPS 주소에서만 앱으로 설치된다.
-- `.env`는 서버가 뜰 때 `scripts/macos/run.sh`가 읽는다 (plist에 비밀 값을 넣지 않음). 상시 운영에서는 매일 자동 수집이 기본으로 켜진다.
+- `.env`는 서버가 뜰 때 `scripts/macos/run.sh` · `run-worker.sh`가 읽는다 (plist에 비밀 값을 넣지 않음). 상시 운영에서는 새벽 파이프라인이 기본으로 켜진다
+  (`.env`의 `OTT_SCHEDULE_ENABLED`는 개발용, 상시 운영에서 끄려면 `OTT_SERVICE_SCHEDULE_ENABLED=false`).
 - DB 컨테이너는 `restart: unless-stopped` → Docker가 뜨면 함께 뜬다.
-- 로그: `~/Library/Logs/ott-curator/api.log` · 다시 시작: `launchctl kickstart -k gui/$(id -u)/dev.seomyeongin.ott-curator`
-- 다시 설치하면 서버가 재시작되므로 돌고 있는 배치 잡은 끊긴다 (관리 API `executions/{id}/restart`로 이어서 실행).
+- 로그: `~/Library/Logs/ott-curator/api.log`(웹) · `batch.log`(작업). 웹 서버 다시 시작: `launchctl kickstart -k gui/$(id -u)/dev.seomyeongin.ott-curator`
 - 개발할 때는 운영 서버와 포트가 겹치므로 `bootRun` 전에 `launchctl bootout gui/$(id -u)/dev.seomyeongin.ott-curator`.
+  개발 서버는 역할 `all`(한 서버에서 화면 · API · 배치, 관리 API가 잡을 바로 실행).
 
 ## 수집 잡 (관리 API, HTTP Basic)
 
@@ -159,9 +184,13 @@ curl -u admin:비밀번호 -X POST localhost:8097/api/admin/jobs/tmdbCollectJob 
 curl -u admin:비밀번호 localhost:8097/api/admin/jobs                           # 최근 실행 상태
 curl -u admin:비밀번호 -X POST localhost:8097/api/admin/jobs/executions/{id}/restart  # 실패한 실행 이어서
 curl -u admin:비밀번호 -X POST 'localhost:8097/api/admin/jobs/reviewAnalyzeJob?limit=100'  # 리뷰 100개만 맛보기
+curl -u admin:비밀번호 -X POST localhost:8097/api/admin/jobs/pipeline        # 오늘 새벽 파이프라인 처음부터 다시
+curl -u admin:비밀번호 localhost:8097/api/admin/jobs/pipeline                 # 최근 파이프라인 (끝낸 잡 · 실패한 잡)
+curl -u admin:비밀번호 localhost:8097/api/admin/jobs/requests                 # 잡 요청 (웹 · 작업 서버로 나눠 돌릴 때)
 ```
 
-TMDB 잡 → IMDb 잡 → 정규화 잡 순서로 실행한다. 매일 자동 실행은 `OTT_SCHEDULE_ENABLED=true`로 켠다 (기본 꺼짐).
+웹 서버(`web`)에서는 실행 · 재시작 요청이 큐에 들어가고(응답: 요청 id · `QUEUED`), 작업 서버가 꺼내 실행한다.
+한 서버(`all`, 개발)에서는 바로 실행하고 실행 정보를 돌려준다. 매일 자동 실행(새벽 파이프라인)은 `OTT_SCHEDULE_ENABLED=true`로 켠다 (개발 기본 꺼짐).
 
 ## 정규화 (Step 2)
 

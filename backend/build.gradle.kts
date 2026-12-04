@@ -31,7 +31,7 @@ dependencies {
 	implementation("org.flywaydb:flyway-database-postgresql")
 	// Claude: 모호한 리뷰 재판정 · 작품 한줄평 (공식 SDK)
 	implementation("com.anthropic:anthropic-java:3.3.0")
-	runtimeOnly("org.postgresql:postgresql")
+	implementation("org.postgresql:postgresql")   // LISTEN/NOTIFY (작업 서버 → 웹 서버 홈 캐시 비우기)
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-batch-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")

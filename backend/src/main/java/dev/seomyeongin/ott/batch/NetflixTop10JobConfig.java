@@ -37,10 +37,10 @@ public class NetflixTop10JobConfig {
     private final JdbcTemplate jdbc;
     private final NetflixTop10Client netflix;
     private final NetflixTitleMatcher matcher;
-    private final dev.seomyeongin.ott.api.HomeRows home;
+    private final dev.seomyeongin.ott.ops.HomeChangeSignal home;
 
     public NetflixTop10JobConfig(JobRepository jobRepository, PlatformTransactionManager txManager, JdbcTemplate jdbc,
-            NetflixTop10Client netflix, NetflixTitleMatcher matcher, @org.springframework.context.annotation.Lazy dev.seomyeongin.ott.api.HomeRows home) {
+            NetflixTop10Client netflix, NetflixTitleMatcher matcher, dev.seomyeongin.ott.ops.HomeChangeSignal home) {
         this.jobRepository = jobRepository;
         this.txManager = txManager;
         this.jdbc = jdbc;
@@ -119,7 +119,7 @@ public class NetflixTop10JobConfig {
                     join netflix_title_map m using (category, show_title) where m.title_id is null""", Integer.class);
             contribution.incrementWriteCount(unseen.size());
             log.info("넷플릭스 제목 검색 {}건, 연결 갱신 {}건, 연결 안 된 제목 {}건", unseen.size(), linked, missing);
-            home.evict();   // 홈은 30분 동안 기억해 두므로, 새 순위 · 새로 연결된 작품이 바로 보이게 비운다
+            home.publish();   // 홈은 30분 동안 기억해 두므로, 새 순위 · 새로 연결된 작품이 바로 보이게 비운다 (웹 서버가 따로면 신호로)
             return RepeatStatus.FINISHED;
         }, txManager).build();
     }

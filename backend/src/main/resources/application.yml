@@ -99,15 +99,20 @@ ott:
     summary-min-reviews: 10
     summary-max-per-run: 200
   schedule:
-    enabled: ${OTT_SCHEDULE_ENABLED:false}   # 매일 자동 수집 (기본 꺼짐)
-    tmdb-cron: "0 0 4 * * *"
-    imdb-cron: "0 30 5 * * *"
-    normalize-cron: "0 0 6 * * *"   # 수집이 끝난 뒤 정규화
-    review-cron: "0 30 6 * * *"     # 새 리뷰 분석 → 집계
-    summary-cron: "0 0 8 * * *"     # 한줄평 (한 번에 summary-max-per-run개까지)
-    embed-cron: "0 0 9 * * *"       # 작품 임베딩 (바뀐 작품만, 한줄평 뒤)
-    netflix-cron: "0 0 7 * * *"     # 넷플릭스 공식 주간 TOP 10 (화요일 공개). 매일 돌려서 새로 수집된 작품을 바로 연결
-    awards-cron: "0 0 3 * * SUN"    # 위키데이터 수상 기록 (CC0)
+    # 새벽 파이프라인 (기본 꺼짐). 수집 → IMDb → 정리 → 넷플릭스 → 리뷰 분석 → 한줄평 → 임베딩을 앞 잡이 끝나면 다음 순서로.
+    # 일요일엔 위키데이터 수상 기록을 맨 앞에. 순서는 NightlyPipeline 참고
+    enabled: ${OTT_SCHEDULE_ENABLED:false}
+    pipeline-at: "04:00"
+  # all: 화면 · API와 배치를 한 서버에서 (개발 · 테스트)
+  # web: 화면 · API만. 잡 실행 요청은 job_request에 넣고 작업 서버를 깨운다
+  # worker: 배치만. 새벽 파이프라인 · 쌓인 요청을 처리하고 할 일이 없으면 스스로 꺼진다
+  role: ${OTT_ROLE:all}
+  worker:
+    wake-command: ${OTT_WORKER_WAKE_COMMAND:}   # web: 요청을 넣은 뒤 작업 서버를 깨우는 명령 (launchctl kickstart …)
+    idle-exit: ${OTT_WORKER_IDLE_EXIT:2m}       # worker: 이만큼 할 일이 없으면 종료 (0이면 계속 켜 둠)
+    run-on-start: true                           # 테스트에서는 끄고 직접 부른다
+  # 파이프라인 결과 · 실패 알림 (ntfy 주제 주소 등, 본문을 POST). 비어 있으면 로그만
+  notify-url: ${OTT_NOTIFY_URL:}
 
 management:
   endpoints:
