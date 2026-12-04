@@ -83,7 +83,7 @@ ott:
     summary-min-reviews: 10
     summary-max-per-run: 200
   schedule:
-    # 새벽 파이프라인 (기본 꺼짐). 수집 → IMDb → 정리 → 넷플릭스 → 리뷰 분석 → 한줄평 → 임베딩을 앞 잡이 끝나면 다음 순서로.
+    # 새벽 파이프라인 (기본 꺼짐). 수집 → IMDb → 정리 → 넷플릭스 → 리뷰 분석 → 한줄평 → LLM 태깅 → 임베딩을 앞 잡이 끝나면 다음 순서로.
     # 일요일엔 위키데이터 수상 기록을 맨 앞에. 순서는 NightlyPipeline 참고
     enabled: ${OTT_SCHEDULE_ENABLED:false}
     pipeline-at: "04:00"

@@ -43,7 +43,7 @@ public class HomeRows {
     public record Missing(int rank, String showTitle, String status, String reason) {
     }
 
-    private record Def(String key, String title, String subtitle, String where, String orderBy) {
+    record Def(String key, String title, String subtitle, String where, String orderBy) {
     }
 
     /** 한 번에 보내는 줄 묶음. hasMore면 offset + rows.size()부터 다시 요청한다. */
@@ -60,7 +60,7 @@ public class HomeRows {
     static final java.time.Duration CACHE_TTL = java.time.Duration.ofMinutes(30);
 
     /** 홈에는 포스터가 있고 상세까지 받은 작품만 */
-    private static final String BASE = "t.detail_fetched_at is not null and t.poster_path is not null";
+    static final String BASE = "t.detail_fetched_at is not null and t.poster_path is not null";
     private static final String POPULAR = "t.tmdb_popularity desc nulls last, t.id";
     private static final String BEST = "q.quality_score desc nulls last, t.tmdb_popularity desc nulls last, t.id";
     /** 평점순 줄에서 표가 너무 적은 작품은 뺀다 */
@@ -89,6 +89,10 @@ public class HomeRows {
                         and tp.first_seen_at >= (select min(first_seen_at) from title_provider) + interval '1 day')""",
                     "(select max(tp.first_seen_at) from title_provider tp where tp.title_id = t.id"
                             + " and tp.monetization = 'FLATRATE') desc, " + POPULAR));
+
+    /** 아이 · 부모님과 볼 줄에서 빼는 작품 (CAUTION 태그 · 성인 · 공포).
+     * THEMES보다 먼저 선언해야 한다 (정적 필드는 위에서부터 초기화) */
+    private static final String FAMILY_SAFE = "not " + any("violence_heavy", "sexual_content", "adult", "gore", "mood_scary");
 
     /** 매일 섞어서 DAILY_THEMES개를 고르는 주제 줄 */
     private static final List<Def> THEMES = List.of(
@@ -148,7 +152,6 @@ public class HomeRows {
             new Def("docu", "다큐멘터리", null, genre("DOCUMENTARY") + " and " + ENOUGH_VOTES, BEST),
             new Def("variety", "예능 · 리얼리티", null, genre("REALITY") + " and " + KR, POPULAR),
             new Def("horror", "잠 못 드는 공포", null, genre("HORROR") + " and " + ENOUGH_VOTES, BEST),
-            new Def("holiday", "크리스마스 · 연말", null, tag("holiday") + " and " + ENOUGH_VOTES, BEST),
             new Def("netflix-best", "넷플릭스 평점 상위", null, provider(8) + " and " + ENOUGH_VOTES, BEST),
             new Def("disney-best", "디즈니+ 평점 상위", null, provider(337) + " and " + ENOUGH_VOTES, BEST),
             new Def("tving-best", "티빙 평점 상위", null, provider(1883) + " and " + ENOUGH_VOTES, BEST),
@@ -156,7 +159,113 @@ public class HomeRows {
             new Def("watcha-best", "왓챠 평점 상위", null, provider(97) + " and " + ENOUGH_VOTES, BEST),
             new Def("coupang-best", "쿠팡플레이 평점 상위", null, provider(1881) + " and " + ENOUGH_VOTES, BEST),
             new Def("prime-best", "프라임 비디오 평점 상위", null, provider(119) + " and " + ENOUGH_VOTES, BEST),
-            new Def("appletv-best", "Apple TV 평점 상위", null, provider(350) + " and " + ENOUGH_VOTES, BEST));
+            new Def("appletv-best", "Apple TV 평점 상위", null, provider(350) + " and " + ENOUGH_VOTES, BEST),
+            // 조합 줄: 태그(LLM 태깅 포함) + 상영 시간 · 회차처럼 데이터에서 바로 계산되는 조건
+            new Def("binge-weekend", "주말 하루 정주행", "8화 이하로 끝나는 시리즈",
+                    TV + " and t.episode_count between 2 and 8 and not " + tag("variety") + " and " + ENOUGH_VOTES, BEST),
+            new Def("short-light", "퇴근 후 가볍게", "100분 이내 가벼운 영화",
+                    MOVIE + " and t.runtime_minutes between 60 and 100 and " + any("mood_light", "mood_funny", "mood_mindless")
+                            + " and " + ENOUGH_VOTES, BEST),
+            new Def("watch-alone", "혼자 몰입해서 보기", null, tag("watch_alone") + " and " + ENOUGH_VOTES, BEST),
+            new Def("watch-family", "가족과 함께 보기", null, tag("watch_family") + " and " + FAMILY_SAFE + " and " + ENOUGH_VOTES, BEST),
+            new Def("watch-date", "연인과 함께 보기", null, tag("watch_date") + " and " + ENOUGH_VOTES, BEST),
+            new Def("watch-friends", "친구들과 떠들며 보기", null, tag("watch_friends") + " and " + ENOUGH_VOTES, BEST),
+            new Def("cozy", "잔잔한 힐링", null, tag("mood_cozy") + " and " + ENOUGH_VOTES, BEST),
+            new Def("lingering", "여운이 오래 남는", null, tag("mood_lingering") + " and " + ENOUGH_VOTES, BEST),
+            new Def("chilling", "소름 돋는 반전", null, any("mood_chilling", "twist") + " and " + ENOUGH_VOTES, BEST),
+            new Def("cathartic", "속이 뻥 뚫리는 사이다", null, tag("mood_cathartic") + " and " + ENOUGH_VOTES, BEST),
+            new Def("bingeable", "한 번 보면 멈출 수 없는", null, TV + " and " + tag("mood_bingeable") + " and " + ENOUGH_VOTES, BEST),
+            new Def("underdog", "약자의 반격 · 성장", null, tag("underdog") + " and " + ENOUGH_VOTES, BEST),
+            new Def("found-family", "피는 안 섞였지만 가족", null, tag("found_family") + " and " + ENOUGH_VOTES, BEST),
+            new Def("rich-poor", "빈부 · 계급 이야기", null, tag("rich_poor") + " and " + ENOUGH_VOTES, BEST),
+            new Def("dating-show", "연애 예능", null, tag("dating_show"), POPULAR),
+            new Def("audition", "오디션 · 경연 예능", null, any("audition", "cooking_competition"), POPULAR));
+
+    /** 그 기간에만, 새로 나온 작품 줄 바로 아래에 고정으로 나오는 계절 · 기념일 줄 (위에 둔 것이 먼저, 한 번에 SEASONAL_MAX개까지) */
+    record Seasonal(Def def, java.util.function.Predicate<LocalDate> active) {
+    }
+
+    static final int SEASONAL_MAX = 3;
+
+    /** 월/일 기간. 해를 넘겨도 된다 (12/26 ~ 1/3) */
+    static java.util.function.Predicate<LocalDate> between(int fromMonth, int fromDay, int toMonth, int toDay) {
+        java.time.MonthDay from = java.time.MonthDay.of(fromMonth, fromDay);
+        java.time.MonthDay to = java.time.MonthDay.of(toMonth, toDay);
+        return day -> {
+            java.time.MonthDay md = java.time.MonthDay.from(day);
+            return from.isBefore(to) || from.equals(to) ? !md.isBefore(from) && !md.isAfter(to)
+                    : !md.isBefore(from) || !md.isAfter(to);
+        };
+    }
+
+    /** 음력 명절처럼 해마다 날짜가 다른 기간: [시작, 끝] 쌍 */
+    static java.util.function.Predicate<LocalDate> dates(String... fromTo) {
+        return day -> {
+            for (int i = 0; i < fromTo.length; i += 2) {
+                if (!day.isBefore(LocalDate.parse(fromTo[i])) && !day.isAfter(LocalDate.parse(fromTo[i + 1]))) {
+                    return true;
+                }
+            }
+            return false;
+        };
+    }
+
+    /** 계절 줄은 누구나 편하게: 성인물 · 수위 높은 폭력은 뺀다 */
+    private static final String SEASON_SAFE = "not " + any("adult", "sexual_content", "violence_heavy", "gore");
+
+    private static final String DATE_ROMANCE = any("valentine", "watch_date", "romcom") + " and " + tag("mood_romantic")
+            + " and " + ENOUGH_VOTES;
+    private static final String FAMILY_TOGETHER = "(" + any("holiday_family", "watch_family") + ") and " + FAMILY_SAFE
+            + " and " + ENOUGH_VOTES;
+
+    static final List<Seasonal> SEASONAL = List.of(
+            // 짧은 기념일이 먼저
+            new Seasonal(new Def("valentine", "밸런타인데이, 둘이 보기 좋은 로맨스", null, DATE_ROMANCE, BEST), between(2, 7, 2, 14)),
+            new Seasonal(new Def("white-day", "화이트데이, 달달한 로맨스", null, DATE_ROMANCE, BEST), between(3, 7, 3, 14)),
+            new Seasonal(new Def("pepero-day", "빼빼로데이, 둘이 보기 좋은 로맨스", null, DATE_ROMANCE, BEST), between(11, 4, 11, 11)),
+            new Seasonal(new Def("children-day", "어린이날, 아이와 함께", null,
+                    any("for_kids", "watch_family") + " and " + FAMILY_SAFE + " and " + ENOUGH_VOTES, BEST), between(4, 28, 5, 5)),
+            new Seasonal(new Def("parents-day", "어버이날, 부모님과 함께", null,
+                    tag("family") + " and " + tag("mood_heartwarming") + " and " + FAMILY_SAFE + " and " + ENOUGH_VOTES, BEST),
+                    between(5, 6, 5, 8)),
+            // 설 · 추석: 연휴 일주일 전부터 연휴 끝까지 (음력이라 해마다 적는다. 2029년부터는 추가할 것)
+            new Seasonal(new Def("seollal", "설 연휴, 온 가족이 함께", null, FAMILY_TOGETHER, BEST),
+                    dates("2027-01-30", "2027-02-09", "2028-01-18", "2028-01-28")),
+            new Seasonal(new Def("chuseok", "추석 연휴, 온 가족이 함께", null, FAMILY_TOGETHER, BEST),
+                    dates("2026-09-17", "2026-09-27", "2027-09-07", "2027-09-17", "2028-09-25", "2028-10-05")),
+            new Seasonal(new Def("halloween", "핼러윈 공포 특집", null,
+                    "(" + tag("halloween") + " or (" + tag("mood_scary") + " and " + any("zombie", "vampire", "supernatural", "monster")
+                            + ")) and " + ENOUGH_VOTES, BEST), between(10, 18, 10, 31)),
+            new Seasonal(new Def("suneung", "수능 끝! 청춘 · 학교 이야기", null,
+                    "(" + tag("exam_graduation") + " or (" + tag("school") + " and " + tag("coming_of_age") + ")) and "
+                            + ENOUGH_VOTES, BEST), between(11, 12, 11, 30)),
+            new Seasonal(new Def("christmas", "크리스마스에 보기 좋은", null, tag("christmas") + " and " + SEASON_SAFE, BEST), between(12, 1, 12, 25)),
+            new Seasonal(new Def("new-year", "한 해를 마무리하며", "연말 · 새해 이야기와 따뜻한 작품",
+                    "(" + tag("new_year") + " or (" + tag("mood_heartwarming") + " and " + tag("watch_family") + ")) and "
+                            + ENOUGH_VOTES + " and " + SEASON_SAFE, BEST), between(12, 26, 1, 3)),
+            // 계절
+            new Seasonal(new Def("winter", "눈 내리는 겨울에", null,
+                    tag("winter_snow") + " and not " + tag("military") + " and " + SEASON_SAFE, BEST), between(12, 1, 2, 28)),
+            new Seasonal(new Def("spring", "봄, 설레는 첫사랑", null,
+                    any("spring_blossom", "first_love") + " and " + tag("mood_romantic") + " and " + ENOUGH_VOTES + " and " + SEASON_SAFE, BEST),
+                    between(3, 20, 4, 20)),
+            new Seasonal(new Def("summer", "여름 · 바다 · 휴가", null, tag("summer_beach") + " and " + ENOUGH_VOTES + " and " + SEASON_SAFE, BEST),
+                    between(7, 1, 8, 31)),
+            new Seasonal(new Def("autumn", "가을, 여운이 남는", null, any("autumn", "mood_lingering") + " and " + ENOUGH_VOTES + " and " + SEASON_SAFE, BEST),
+                    between(9, 22, 11, 10)));
+
+    /** 모든 줄 정의 (테스트: 조건 SQL이 실제로 도는지) */
+    static List<Def> allDefs() {
+        List<Def> all = new ArrayList<>(FIXED);
+        all.addAll(THEMES);
+        SEASONAL.forEach(s -> all.add(s.def()));
+        return all;
+    }
+
+    /** 그날 나올 계절 줄 (최대 SEASONAL_MAX개) */
+    static List<Def> seasonalFor(LocalDate day) {
+        return SEASONAL.stream().filter(s -> s.active().test(day)).map(Seasonal::def).limit(SEASONAL_MAX).toList();
+    }
 
     private static final DateTimeFormatter PERIOD = DateTimeFormatter.ofPattern("M/d");
 
@@ -208,7 +317,7 @@ public class HomeRows {
     }
 
     /**
-     * 넷플릭스 한국 TOP 10 → 새로 나온 작품 줄 → 넷플릭스 미국 TOP 10 → 주제 줄 DAILY_THEMES개 (날짜를 씨앗으로 섞어 매일 구성 · 순서가 바뀐다).
+     * 넷플릭스 한국 TOP 10 → 새로 나온 작품 줄 → 그 시기의 계절 · 기념일 줄 → 넷플릭스 미국 TOP 10 → 주제 줄 DAILY_THEMES개 (날짜를 씨앗으로 섞어 매일 구성 · 순서가 바뀐다).
      * 주제 줄 안의 작품도 상위 ROW_POOL개 중 ROW_SIZE개를 날짜별로 골라, 원래 순서(평점순 등)를 유지한 채 보여 준다.
      */
     private List<Row> build(LocalDate today) {
@@ -217,20 +326,20 @@ public class HomeRows {
         for (Def d : FIXED) {
             addRow(rows, d, ROW_SIZE, seed);
         }
+        for (Def d : seasonalFor(today)) {
+            addRow(rows, d, ROW_POOL, seed);
+        }
         rows.addAll(netflixTop10("US"));
         List<Def> themes = new ArrayList<>(THEMES);
         java.util.Collections.shuffle(themes, new java.util.Random(seed * 31 + 7));
+        int before = rows.size();
         for (Def d : themes) {
-            if (rows.size() >= netflixRows(rows) + FIXED.size() + DAILY_THEMES) {
+            if (rows.size() - before >= DAILY_THEMES) {
                 break;
             }
             addRow(rows, d, ROW_POOL, seed);
         }
         return List.copyOf(rows);
-    }
-
-    private static int netflixRows(List<Row> rows) {
-        return (int) rows.stream().filter(r -> r.kind() == Kind.TOP10).count();
     }
 
     private void addRow(List<Row> rows, Def d, int fetch, long seed) {

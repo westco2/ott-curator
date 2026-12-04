@@ -22,6 +22,7 @@ import dev.seomyeongin.ott.batch.NormalizeJobConfig;
 import dev.seomyeongin.ott.batch.ReviewAnalyzeJobConfig;
 import dev.seomyeongin.ott.batch.TitleEmbedJobConfig;
 import dev.seomyeongin.ott.batch.TitleSummaryJobConfig;
+import dev.seomyeongin.ott.batch.TitleTagJobConfig;
 import dev.seomyeongin.ott.batch.TmdbCollectJobConfig;
 import dev.seomyeongin.ott.batch.WikidataAwardsJobConfig;
 import dev.seomyeongin.ott.config.OttProperties;
@@ -38,7 +39,7 @@ import dev.seomyeongin.ott.config.OttProperties;
 @Component
 public class NightlyPipeline {
 
-    /** 수집 → IMDb 평점 → 정리 → 넷플릭스 TOP 10 연결 → 리뷰 분석 → 한줄평 → 임베딩 */
+    /** 수집 → IMDb 평점 → 정리 → 넷플릭스 TOP 10 연결 → 리뷰 분석 → 한줄평 → LLM 태깅(한줄평을 근거로 쓴다) → 임베딩(태그를 쓴다) */
     static final List<String> ORDER = List.of(
             TmdbCollectJobConfig.JOB_NAME,
             ImdbRatingsJobConfig.JOB_NAME,
@@ -46,6 +47,7 @@ public class NightlyPipeline {
             NetflixTop10JobConfig.JOB_NAME,
             ReviewAnalyzeJobConfig.JOB_NAME,
             TitleSummaryJobConfig.JOB_NAME,
+            TitleTagJobConfig.JOB_NAME,
             TitleEmbedJobConfig.JOB_NAME);
 
     private static final Logger log = LoggerFactory.getLogger(NightlyPipeline.class);

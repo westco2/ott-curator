@@ -1,6 +1,8 @@
-# 태그 사전 v1. 형식: code<TAB>한글 이름<TAB>분류<TAB>동의어1|동의어2|...
-# 동의어는 TMDB 키워드(영문 소문자)와 이후 LLM이 뽑는 표현. 한 표현이 여러 태그에 걸려도 된다.
+# 태그 사전 v2. 형식: code<TAB>한글 이름<TAB>분류<TAB>동의어1|동의어2|...
+# 동의어는 TMDB 키워드(영문 소문자). 한 표현이 여러 태그에 걸려도 된다.
+# LLM 태깅(tagJob)은 이 목록의 code 중에서만 고른다 (한글 이름이 곧 LLM에게 주는 설명이라 뜻이 분명하게).
 # 분류: SOURCE(원작) FORMAT(형식) THEME(소재) SETTING(배경) MOOD(분위기) STYLE(기타)
+#       OCCASION(시기 · 기념일: 홈 계절 줄) AUDIENCE(누구와 볼까) CAUTION(주의: 화면에 보이지 않고 줄에서 빼는 데만 씀)
 # 바꾼 뒤 normalizeJob을 실행하면 DB 사전과 작품 태그가 다시 맞춰진다.
 based_novel	소설 원작	SOURCE	based on novel or book|based on young adult novel|based on short story|based on web novel|based on light novel
 based_comic	만화·웹툰 원작	SOURCE	based on manga|based on comic|based on webcomic or webtoon|based on graphic novel|based on comic book|webtoon|based on manhwa
@@ -27,6 +29,9 @@ docu_nature	자연 다큐	FORMAT	nature documentary|wildlife
 docu_music	음악 다큐	FORMAT	music documentary|concert film
 docu_sports	스포츠 다큐	FORMAT	sports documentary
 behind_scenes	메이킹	FORMAT	behind the scenes|filmmaking|making of
+dating_show	연애 예능	FORMAT	dating show|dating reality|reality dating|dating game show
+audition	오디션 · 경연	FORMAT	audition|singing competition|music competition|dance competition|talent show|talent competition|idol audition
+cooking_competition	요리 경연	FORMAT	cooking competition|baking competition|cooking show|culinary competition
 romcom	로맨틱 코미디	THEME	romcom|romantic comedy
 first_love	첫사랑	THEME	first love|childhood friends|childhood sweetheart
 love_triangle	삼각관계	THEME	love triangle
@@ -76,7 +81,6 @@ music_idol	음악·아이돌	THEME	music|k-pop|idol|idol group|singer|musician|b
 food	음식·요리	THEME	food|cooking|chef|restaurant|baking|gourmet
 animals	동물	THEME	animals|dog|cat|anthropomorphism|pet|horse
 travel	여행	THEME	travel|road trip|journey|vacation|backpacking
-holiday	크리스마스·명절	THEME	christmas|holiday|halloween|new year's eve|thanksgiving|christmas eve
 mental_health	마음의 병	THEME	mental illness|depression|trauma|grief|loss of loved one|suicide|loneliness|anxiety|ptsd
 illness	투병	THEME	cancer|terminal illness|disease|illness
 amnesia	기억상실	THEME	amnesia|memory loss
@@ -100,6 +104,10 @@ whodunit	추리	THEME	mystery|murder mystery|whodunit|detective|puzzle|locked ro
 noir	누아르	THEME	neo-noir|film noir|noir
 dark_fantasy	다크 판타지	THEME	dark fantasy
 other_world	이세계·평행세계	THEME	fantasy world|isekai|parallel world|alternate universe|another world
+underdog	성장 · 역전 (약자의 반격)	THEME	underdog|rags to riches|against the odds|zero to hero
+found_family	유사 가족 (피는 안 섞였지만 가족)	THEME	found family|surrogate family|chosen family
+rich_poor	빈부 · 계급 차이	THEME	rich man poor woman|rich woman poor man|rich vs poor|class differences|working class|upper class|riches to rags|class system|class society
+office_politics	사내 정치 · 권력 다툼	THEME	office politics|corporate politics|corporate intrigue
 countryside	시골·전원	SETTING	countryside|village|small town|rural|farm|rural area
 setting_korea	한국 배경	SETTING	seoul, south korea|south korea|korea|busan, south korea
 setting_japan	일본 배경	SETTING	japan|tokyo, japan|osaka, japan|kyoto, japan
@@ -124,8 +132,31 @@ mood_exciting	짜릿한	MOOD	excited|enthusiastic|bold|audacious|action|action h
 mood_scary	무서운	MOOD	horror|supernatural horror|scary|creepy|terrifying|jump scare|horrified
 mood_dramatic	드라마틱한	MOOD	dramatic|rivalry|betrayal|jealousy|power struggle
 mood_nostalgic	향수를 부르는	MOOD	nostalgic|nostalgia
+mood_cozy	잔잔한 힐링	MOOD	healing|emotional healing|relaxed|cozy|relaxing|comforting|soothing|iyashikei
+mood_mindless	머리 비우고 보기	MOOD	escapism|popcorn movie|guilty pleasure|mindless fun|over the top
+mood_lingering	여운이 남는	MOOD	bittersweet|poignant|reflective|wistful|haunting
+mood_chilling	소름 돋는 반전	MOOD	plot twist|twist ending|surprise ending|unreliable narrator|shocking ending
+mood_bingeable	한 번 보면 멈출 수 없는	MOOD	cliffhanger|addictive|binge-worthy
+mood_cathartic	사이다 · 통쾌한	MOOD	catharsis|comeuppance|poetic justice|satisfying revenge
 for_kids	아이와 함께	STYLE	kids|children|cartoon|children's adventure|preschool
 female_lead	여성 주인공	STYLE	female protagonist|strong female lead|female hero
 woman_director	여성 감독	STYLE	woman director
 post_credits	쿠키 영상	STYLE	duringcreditsstinger|aftercreditsstinger
 independent	독립영화	STYLE	independent film|low budget
+christmas	크리스마스	OCCASION	christmas|christmas eve|santa claus|christmas party|christmas romance|christmas spirit|christmas tree|christmas horror|saving christmas|christmastime|christmas special|holiday season|holiday special|nativity
+new_year	연말 · 새해	OCCASION	new year's eve|new year|new year's day|countdown to new year
+winter_snow	겨울 · 눈	OCCASION	winter|snow|snowstorm|blizzard|ice skating|ski|skiing|winter sport|snowman|frozen lake
+summer_beach	여름 · 바다 · 휴가	OCCASION	summer|summer vacation|summer camp|summertime|beach|beach house|spring break|summer job|summer romance|surfing|surfer
+spring_blossom	봄 · 벚꽃	OCCASION	spring|cherry blossom|springtime
+autumn	가을	OCCASION	autumn|fall foliage
+halloween	핼러윈	OCCASION	halloween|halloween night|trick or treating|halloween party|jack-o'-lantern
+valentine	밸런타인 · 기념일 데이트	OCCASION	valentine's day|valentine
+holiday_family	명절 · 가족 모임	OCCASION	thanksgiving|family reunion|family holiday|family vacation|chuseok|lunar new year|easter|family gathering
+exam_graduation	시험 · 졸업	OCCASION	graduation|exam|high school graduation|college entrance exam|entrance exam|final exam|suneung
+watch_alone	혼자 몰입해서 보기	AUDIENCE	watch alone|solitary viewing
+watch_date	연인과 함께 보기	AUDIENCE	date movie|date night
+watch_family	가족 · 부모님과 함께 보기	AUDIENCE	family movie|family film|family friendly|family entertainment
+watch_friends	친구들과 떠들며 보기	AUDIENCE	party movie|buddy comedy|group of friends
+violence_heavy	폭력 수위 높음	CAUTION	extreme violence|brutal violence|graphic violence|gun violence|gang violence|ultraviolence
+animal_harm	동물이 다치거나 죽음	CAUTION	animal death|animal cruelty|animal abuse|violence against animals|dog death|death of pet
+sexual_content	성적 장면 · 성폭력	CAUTION	sexual assault|sexual violence|sexual abuse|rape|nudity|sex scene|explicit sex|child sexual abuse

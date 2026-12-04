@@ -142,7 +142,7 @@ public class TitleDetailQuery {
     private List<TagView> tags(long id) {
         return jdbc.sql("""
                 select distinct tag.code, tag.name_ko, tag.category from title_tag tt join tag on tag.id = tt.tag_id
-                where tt.title_id = ? and tag.active order by tag.category, tag.code
+                where tt.title_id = ? and tag.active and tag.category <> 'CAUTION' order by tag.category, tag.code
                 """).param(id).query((rs, i) -> new TagView(rs.getString(1), rs.getString(2), rs.getString(3))).list();
     }
 

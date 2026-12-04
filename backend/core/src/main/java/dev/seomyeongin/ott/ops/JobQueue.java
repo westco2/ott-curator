@@ -21,7 +21,7 @@ public class JobQueue {
     public static final String PIPELINE = "pipeline";
     /** 작업 서버에 있는 잡 */
     public static final List<String> JOBS = List.of("tmdbCollectJob", "imdbRatingsJob", "normalizeJob", "netflixTop10Job",
-            "reviewAnalyzeJob", "titleSummaryJob", "titleEmbedJob", "wikidataAwardsJob");
+            "reviewAnalyzeJob", "titleSummaryJob", "titleTagJob", "titleEmbedJob", "wikidataAwardsJob");
 
     private static final Logger log = LoggerFactory.getLogger(JobQueue.class);
 

@@ -134,6 +134,33 @@ class CatalogQueriesIntegrationTest {
     }
 
     @Test
+    void 모든_줄_조건이_실제로_돈다() {
+        assertThat(HomeRows.allDefs()).allSatisfy(d -> {
+            assertThat(d.where()).doesNotContain("and null", "or null", "(null").doesNotStartWith("null");   // 초기화 순서 실수로 끼어든 null
+            titles.cards(HomeRows.BASE + " and " + d.where(), d.orderBy(), java.util.Map.of(), 1, 0);
+        });
+        assertThat(HomeRows.allDefs()).extracting(HomeRows.Def::key).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void 크리스마스_시즌에는_새로_나온_줄_아래에_크리스마스_줄() {
+        jdbc.update("insert into tag (code, name_ko, category) values ('christmas', '크리스마스', 'OCCASION') on conflict (code) do nothing");
+        jdbc.update("""
+                insert into title_tag (title_id, tag_id, source, weight)
+                select t.id, tag.id, 'LLM', 0.9 from title t, tag where tag.code = 'christmas' and t.tmdb_id >= 100
+                """);
+        HomeRows december = new HomeRows(titles, org.springframework.jdbc.core.simple.JdbcClient.create(jdbc),
+                java.time.Clock.fixed(java.time.Instant.parse("2026-12-04T03:00:00Z"), java.time.ZoneId.of("Asia/Seoul")));
+        HomeRows july = new HomeRows(titles, org.springframework.jdbc.core.simple.JdbcClient.create(jdbc),
+                java.time.Clock.fixed(java.time.Instant.parse("2026-07-04T03:00:00Z"), java.time.ZoneId.of("Asia/Seoul")));
+
+        List<String> keys = december.rows().stream().map(HomeRows.Row::key).toList();
+        assertThat(keys).contains("christmas").doesNotContain("winter");            // 겨울 태그 작품이 없으면 줄도 없다
+        assertThat(keys.indexOf("christmas")).isEqualTo(keys.indexOf("new-movies") + 1);
+        assertThat(july.rows()).extracting(HomeRows.Row::key).doesNotContain("christmas");
+    }
+
+    @Test
     void 상세와_시즌() {
         TitleDetailQuery.TitleView view = details.find(squidGame, 1L).orElseThrow();
         assertThat(view.titleKo()).isEqualTo("오징어 게임");

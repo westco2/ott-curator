@@ -19,7 +19,8 @@ import org.springframework.core.io.Resource;
 /** resources/normalize/tags.tsv (code, 한글 이름, 분류, 동의어|...)를 읽는다. */
 public final class TagDictionary {
 
-    public static final Set<String> CATEGORIES = Set.of("SOURCE", "FORMAT", "THEME", "SETTING", "MOOD", "STYLE");
+    public static final Set<String> CATEGORIES = Set.of("SOURCE", "FORMAT", "THEME", "SETTING", "MOOD", "STYLE",
+            "OCCASION", "AUDIENCE", "CAUTION");
 
     public record TagDef(String code, String nameKo, String category, Set<String> terms) {
     }
