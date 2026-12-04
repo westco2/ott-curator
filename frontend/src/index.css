@@ -24,7 +24,7 @@
 /* 가로로 튀어나온 것(배경 확대 · 화살표)이 있어도 화면이 옆으로 밀리지 않게. hidden과 달리 clip은 스크롤 영역을 만들지 않아 상단바 고정(sticky)이 유지된다 */
 html, body { overflow-x: clip; }
 body { margin: 0; }
-:root { --gutter: clamp(16px, 4vw, 60px); }
+:root { --gutter: clamp(20px, 4vw, 60px); }
 .app { padding: 24px var(--gutter) 48px; }
 a { color: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -125,7 +125,11 @@ code { background: var(--panel); padding: 1px 6px; border-radius: 4px; }
 .row-progress { margin-left: auto; position: relative; width: 72px; height: 3px; border-radius: 2px; background: var(--border); align-self: center; overflow: hidden; }
 .row-progress span { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--muted); transition: left .45s cubic-bezier(.25, .8, .25, 1); }
 .row-body { position: relative; }
-.row-viewport { overflow: hidden; padding: 4px 0 6px; margin: -4px 0 -6px; touch-action: pan-y; user-select: none; }
+/* 양옆 여백(gutter)까지 열어 이전 · 다음 카드가 여백에 걸쳐 보이게 한다 (화면 안 카드 크기는 그대로). 여백의 카드는 흐리게 */
+.row-viewport { overflow: hidden; padding: 4px var(--gutter) 6px; margin: -4px calc(-1 * var(--gutter)) -6px; touch-action: pan-y; user-select: none; }
+.row-track > li { transition: opacity .45s, filter .45s; }
+.row-track > li.outside { opacity: .45; filter: grayscale(.8); }
+.row-track.dragging > li { transition: none; }
 .row-track { list-style: none; margin: 0; padding: 0; display: flex; transition: transform .45s cubic-bezier(.25, .8, .25, 1); will-change: transform; }
 .row-track.dragging { transition: none; }
 .row-track > li { flex: none; }
@@ -437,14 +441,43 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
 @keyframes hero-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .hero-pause { display: grid; place-items: center; width: 28px; height: 28px; margin-left: 4px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .4); background: rgb(0 0 0 / .3); color: #fff; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .hero-slide, .hero-slide.on .hero-bg { transition: none; animation: none; } }
+/* 양옆 화살표 (마우스가 있는 화면에서 히어로에 올리면 보인다) */
+.hero-stage { position: absolute; inset: 0; }
+.hero-arrow { position: absolute; z-index: 2; top: 50%; translate: 0 -50%; width: 48px; height: 72px; border: 0; display: grid; place-items: center; color: #fff; cursor: pointer; background: rgb(0 0 0 / .35); opacity: 0; transition: opacity .2s, background .2s; }
+.hero-arrow:hover { background: rgb(0 0 0 / .6); }
+.hero-arrow.left { left: 0; border-radius: 0 10px 10px 0; }
+.hero-arrow.right { right: 0; border-radius: 10px 0 0 10px; }
+.hero:hover .hero-arrow, .hero-arrow:focus-visible { opacity: 1; }
+@media (hover: none) { .hero-arrow { display: none; } }
+
+/* 휴대폰: 배경을 자르지 않고 16:9 카드로 온전히 보여 주고, 글은 그 아래. 양옆에 이전 · 다음 카드가 흐리게 걸친다 */
 @media (max-width: 600px) {
-  .hero { height: 520px; }
-  .hero-slide::after { background: linear-gradient(to top, var(--bg) 2%, rgb(10 11 14 / .75) 45%, transparent 75%); }
-  .hero-content { bottom: 56px; }
-  .hero-text.quote { font-size: 16px; }
-  .hero-controls { left: var(--gutter); right: auto; bottom: 16px; }
+  .hero { height: auto; margin: -12px calc(-1 * var(--gutter)) 12px; padding-top: 4px; touch-action: pan-y; }
+  .hero-stage { position: relative; inset: auto; display: grid; }
+  .hero-slide { position: relative; inset: auto; grid-area: 1 / 1; width: 80%; justify-self: center;
+    transform: translateX(calc(var(--rel) * (100% + 12px) + var(--dx, 0px))) scale(.94);
+    transition: transform .45s cubic-bezier(.25, .8, .25, 1), opacity .45s, filter .45s; filter: grayscale(.7) brightness(.55); }
+  .hero-slide.on { transform: translateX(var(--dx, 0px)); filter: none; }
+  .hero-slide.side { opacity: 1; visibility: visible; cursor: pointer; }
+  .hero-slide.side > * { pointer-events: none; }
+  .hero-stage.dragging .hero-slide { transition: none; }
+  .hero-slide::after { display: none; }
+  .hero-bg { position: relative; inset: auto; display: block; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; object-position: center; background: var(--panel); }
+  .hero-slide.on .hero-bg { animation: none; }
+  .hero-content { position: relative; left: auto; bottom: auto; width: 100%; padding-top: 12px; color: var(--text); gap: 8px; }
+  .hero-slide.side .hero-content { opacity: 0; }
+  .hero h2 { font-size: 24px; text-shadow: none; }
+  .hero-meta { color: var(--muted); }
+  .hero-meta .quality.q-mid, .hero-meta .quality.q-high { color: inherit; }
+  .hero-text { color: var(--text); font-size: 15px; -webkit-line-clamp: 2; }
+  .hero-text.quote { font-size: 16px; color: var(--text); }
+  .hero-button { background: var(--text); color: var(--bg); }
+  .hero-controls { position: static; justify-content: center; margin-top: 10px; }
+  .hero-dot span, .hero-dot.on span { background: var(--border); }
+  .hero-dot.on span::after { background: var(--text); }
+  .hero-pause { color: var(--text); border-color: var(--border); background: none; }
 }
-@media (prefers-color-scheme: light) {
+@media (prefers-color-scheme: light) and (min-width: 601px) {
   .hero-slide::after { background: linear-gradient(to right, rgb(10 11 14 / .85) 0%, rgb(10 11 14 / .5) 38%, transparent 70%), linear-gradient(to top, var(--bg) 0%, transparent 30%); }
 }
 
@@ -460,7 +493,8 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
 .ott-chip .logo-badge { display: grid; }
 
 /* 홈: 아래로 내리면 줄을 이어서 불러온다. 화면 밖 줄은 그리기를 미뤄 스크롤이 가볍게 */
-.row { content-visibility: auto; contain-intrinsic-size: auto 380px; }
+/* content-visibility는 줄 밖으로 넘친 그림을 잘라 내므로, 줄 자체를 양옆 여백까지 넓혀 여백에 걸친 카드가 보이게 한다 */
+.row { content-visibility: auto; contain-intrinsic-size: auto 380px; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
 .rows-sentinel { height: 1px; }
 .rows-loading { display: grid; gap: 32px; }
 .row-skeleton { height: 300px; border-radius: 12px; background: linear-gradient(90deg, var(--panel) 25%, var(--border) 50%, var(--panel) 75%); background-size: 200% 100%; animation: skeleton 1.4s infinite; }

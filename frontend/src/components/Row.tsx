@@ -184,7 +184,7 @@ export function Row({ row }: { row: HomeRow }) {
               const rank = entry.rank
               if ('miss' in entry) {
                 return (
-                  <li key={`miss-${rank}`} className="row-missing" style={{ width: cardWidth }}>
+                  <li key={`miss-${rank}`} className={`row-missing${i < current || i >= current + perPage ? ' outside' : ''}`} style={{ width: cardWidth }}>
                     <div className="row-card" title={`${entry.miss.showTitle} · ${entry.miss.reason}`}>
                       <span className="row-poster">
                         <span className="row-missing-art" aria-hidden>
@@ -213,7 +213,7 @@ export function Row({ row }: { row: HomeRow }) {
               return (
                 <li
                   key={`${t.id}-${rank}`}
-                  className={marks.disliked.has(t.id) ? 'is-disliked' : undefined}
+                  className={[marks.disliked.has(t.id) && 'is-disliked', !visible && 'outside'].filter(Boolean).join(' ') || undefined}
                   style={{ width: cardWidth }}
                   onFocus={() => {
                     // 키보드로 화면 밖 카드에 가면 그 카드가 보이도록 당긴다
