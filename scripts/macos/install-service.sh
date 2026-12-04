@@ -2,12 +2,13 @@
 # 오늘 뭐 볼까? — 맥미니에서 상시 운영 (로그인하면 자동 시작 · 죽으면 다시 시작)
 #   ./scripts/macos/install-service.sh          전체: 빌드 → 웹 서버 다시 시작 + 작업 서버 등록 (다시 실행해도 됨)
 #   ./scripts/macos/install-service.sh web      백엔드 · 화면 빌드 → 웹 서버만 다시 시작 (배치는 계속 돈다)
+#   백엔드는 모듈 두 개를 따로 빌드한다: api.jar(웹 서버) · batch.jar(작업 서버). 둘 다 core를 담는다
 #   ./scripts/macos/install-service.sh ui       화면만 빌드해서 바꿔 끼운다 (서버를 다시 켜지 않는다)
 #   --force                                     아래 안전장치를 무시
 #   ./scripts/macos/uninstall-service.sh        되돌리기
 #
-# - 웹 서버: launchd(dev.seomyeongin.ott-curator) → 127.0.0.1:8097. 화면(frontend/dist)도 같은 주소에서 제공
-# - 작업 서버: launchd(…-worker) → 127.0.0.1:8098. 새벽 4시 · 로그인할 때 · 관리 API로 잡을 실행할 때 켜지고,
+# - 웹 서버(api.jar): launchd(dev.seomyeongin.ott-curator) → 127.0.0.1:8097. 화면(frontend/dist)도 같은 주소에서 제공
+# - 작업 서버(batch.jar): launchd(…-worker), 포트 없음. 새벽 4시 · 로그인할 때 · 관리 API로 잡을 실행할 때 켜지고,
 #   새벽 파이프라인 · 쌓인 요청을 처리한 뒤 할 일이 없으면 스스로 꺼진다. 배치가 도는 중엔 다시 시작하지 않는다
 #   (새 jar는 다음에 켜질 때부터 쓴다. 이름을 바꿔 끼우므로 도는 작업 서버는 예전 jar로 끝까지 돈다)
 # - 빌드한 jar와 화면은 ~/Library/Application Support/ott-curator로 복사해서 돌린다 (개발용 빌드와 분리)
@@ -17,7 +18,6 @@
 # 안전장치:
 # - 작업 서버가 배치를 돌리는 중에 새 DB 마이그레이션이 있으면 멈춘다 (도는 배치는 예전 코드라 바뀐 DB에서 깨질 수 있다)
 #   → 마이그레이션은 예전 코드에서도 되게 "추가"만 하고, 지우거나 이름을 바꾸는 건 배치가 쉴 때 배포
-# - 배치가 웹 서버 안에서 돌고 있으면(분리 전 방식) 멈춘다 (다시 시작하면 끊긴다)
 set -euo pipefail
 
 MODE=all FORCE=0
@@ -62,28 +62,33 @@ echo "1/7 DB"
 
 echo "2/7 안전 확인"
 running=$(psql "select count(*) from batch_job_execution where status in ('STARTING','STARTED','STOPPING')" || echo 0)
-src_v=$(ls $ROOT/backend/src/main/resources/db/migration | sed -nE 's/^V([0-9]+)__.*/\1/p' | sort -n | tail -1)
+src_v=$(ls $ROOT/backend/core/src/main/resources/db/migration | sed -nE 's/^V([0-9]+)__.*/\1/p' | sort -n | tail -1)
 db_v=$(psql "select coalesce(max(version::int), 0) from flyway_schema_history where success" || echo 0)
 if [[ $FORCE == 0 ]]; then
-  if (( running > 0 )) && ! worker_running; then
-    echo "  배치가 웹 서버 안에서 돌고 있어요 (분리 전 방식). 다시 시작하면 끊깁니다."
-    echo "  끝난 뒤 다시 실행하거나, 화면만이면 'install-service.sh ui', 끊어도 되면 --force"; exit 1
-  fi
   if (( running > 0 && src_v > db_v )); then
     echo "  작업 서버가 배치를 돌리는 중인데 새 DB 마이그레이션(V$((db_v + 1))~V$src_v)이 있어요."
     echo "  예전 코드로 도는 배치가 깨질 수 있어 멈춥니다. 배치가 끝난 뒤 다시 실행하거나 --force"; exit 1
   fi
 fi
-(( running > 0 )) && echo "  작업 서버가 배치를 돌리는 중 → 웹 서버만 바꾸고 작업 서버는 건드리지 않아요"
+if (( running > 0 )); then
+  if worker_running; then
+    echo "  작업 서버가 배치를 돌리는 중 → 웹 서버만 바꾸고 작업 서버는 건드리지 않아요"
+  else
+    echo "  STARTED로 남은 실행 ${running}개 (작업 서버가 꺼져 있음 → 다음에 켜질 때 FAILED로 정리돼요)"
+  fi
+fi
 
 echo "3/7 백엔드 빌드"
-(cd $ROOT/backend && ./gradlew -q bootJar)
-JAR=$(ls $ROOT/backend/build/libs/*.jar | grep -v -- '-plain.jar' | head -1)
+(cd $ROOT/backend && ./gradlew -q :api:bootJar :batch:bootJar)
 
 echo "4/7 화면 빌드 · 배포 파일 복사 ($APP)"
 mkdir -p "$APP" $LOGDIR ~/Library/LaunchAgents
 build_ui
-cp $JAR "$APP/app.jar.new" && mv "$APP/app.jar.new" "$APP/app.jar"
+for m in api batch; do
+  cp $ROOT/backend/$m/build/libs/$m.jar "$APP/$m.jar.new" && mv "$APP/$m.jar.new" "$APP/$m.jar"
+done
+# 모듈로 나누기 전의 jar(웹 · 작업 서버 공용). 작업 서버가 아직 그걸로 돌고 있을 수 있어 쉬고 있을 때만 지운다
+[[ -f "$APP/app.jar" ]] && ! worker_running && rm -f "$APP/app.jar"
 
 # plist 쓰기: $1 label, $2 실행 스크립트, $3 로그 파일, $4 추가 키
 write_plist() {

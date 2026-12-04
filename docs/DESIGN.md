@@ -262,7 +262,7 @@
 ## 11. 검증 방법
 - **백엔드**: `./gradlew test`. 정규화와 추천은 순수 단위 테스트, 리포지토리와 배치는 Testcontainers, 외부 API는 WireMock으로 테스트한다.
 - **프론트엔드**: `pnpm build`(타입 체크 포함). 주요 화면은 Vitest와 Testing Library로 테스트한다.
-- **통합 실행**: `docker compose up -d` → `./gradlew bootRun` → `pnpm dev`. 브라우저에서 목록, 상세, 선호, 추천 흐름을 확인한다.
+- **통합 실행**: `docker compose up -d` → `./gradlew :api:bootRun` (잡을 돌릴 땐 `:batch:bootRun`도) → `npm run dev`. 브라우저에서 목록, 상세, 선호, 추천 흐름을 확인한다.
 - **Step 0 출력**: provider 목록과 작품 수, 매칭률, 리뷰 수 분포, 감성 분석 샘플 30개
 - **정규화 테스트**: 장르 매핑이 빠짐없이 되는지, 같은 작품이 소스별로 하나로 합쳐지는지, 투표 수 1개짜리 10점 작품이 상위에 오지 않는지
 - **감성 분석 품질**: 라벨을 붙인 리뷰 100개 기준으로 Gemma 단독 정확도와 Gemma+Claude 라우팅 정확도를 따로 측정한다. 목표는 라우팅 적용 시 85% 이상이며, 모호한 리뷰 구간만 떼어서도 측정한다.

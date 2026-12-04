@@ -44,8 +44,8 @@ flowchart LR
     WD["위키데이터<br/>수상 기록"]
   end
   subgraph MAC["맥미니 (launchd 상시 운영)"]
-    BATCH["작업 서버: Spring Batch (새벽 파이프라인)<br/>수집 → IMDb → 정리 → 넷플릭스 → 리뷰 분석 → 한줄평 → 임베딩<br/>할 일이 없으면 스스로 꺼짐"]
-    API["웹 서버: Spring Boot API<br/>+ React 화면 제공"]
+    BATCH["작업 서버 batch.jar: Spring Batch (새벽 파이프라인)<br/>수집 → IMDb → 정리 → 넷플릭스 → 리뷰 분석 → 한줄평 → 임베딩<br/>할 일이 없으면 스스로 꺼짐"]
+    API["웹 서버 api.jar: Spring Boot API<br/>+ React 화면 제공 · 사용자 데이터"]
     DB[("PostgreSQL 17<br/>pgvector · pg_trgm")]
     LLM["Ollama 로컬 LLM<br/>Gemma 4 · Qwen · bge-m3"]
   end
@@ -98,7 +98,10 @@ flowchart LR
 ## 구조
 
 ```
-backend/            Spring Boot API + 수집 배치 (port 8097)
+backend/            Spring Boot 멀티모듈 (Gradle)
+  core/             두 서버가 같이 쓰는 것: 엔티티 · 설정 · TMDB/LLM/임베딩 클라이언트 · 잡 요청 큐 · DB 마이그레이션
+  api/              웹 서버 (api.jar, port 8097): 화면 · API · 로그인 · 사용자 데이터 · 추천. 배치 코드가 없다
+  batch/            작업 서버 (batch.jar, 포트 없음): 수집 · 정리 · 리뷰 분석 · 한줄평 · 임베딩 · 새벽 파이프라인
 frontend/           Vite React (개발 5175, /api는 8097로 프록시) · e2e/ Playwright
 scripts/macos/      상시 운영 설치 · 실행 스크립트 (웹 서버 run.sh · 작업 서버 run-worker.sh)
 scripts/step0/      Step 0 검증 스크립트
@@ -120,7 +123,8 @@ cp .env.example .env                        # 처음 한 번: 값 채우기 (키
 
 cd backend
 set -a; . ../.env; set +a                   # Spring은 .env를 자동으로 읽지 않는다
-./gradlew bootRun
+./gradlew :api:bootRun                      # 웹 서버 (8097)
+OTT_WORKER_IDLE_EXIT=0 ./gradlew :batch:bootRun   # 작업 서버 (잡을 돌릴 때만, 다른 터미널). 0: 쉬어도 꺼지지 않음
 
 cd frontend
 npm install && npm run dev                  # http://localhost:5175
@@ -135,12 +139,14 @@ npm install && npm run dev                  # http://localhost:5175
 ./scripts/macos/uninstall-service.sh      # 되돌리기
 ```
 
-같은 jar를 역할(`OTT_ROLE`)만 바꿔 두 개로 띄운다. 긴 배치(리뷰 재분석은 몇 시간)가 돌아도 화면 · API는 언제든 다시 배포할 수 있게.
+모듈을 나눠 jar 두 개로 띄운다: 작품 데이터를 만드는 작업 서버(`batch`)와 사용자에게 서비스하는 웹 서버(`api`).
+웹 서버 jar에는 배치 코드(Spring Batch · Claude SDK · 수집기)가 없고, 작업 서버 jar에는 웹 서버(Tomcat · Security)가 없다.
+둘은 같은 Postgres를 쓰고, 서로는 DB로만 연락한다(잡 요청 큐 · NOTIFY). 긴 배치(리뷰 재분석은 몇 시간)가 돌아도 화면 · API는 언제든 다시 배포할 수 있다.
 
-| | 웹 서버 (`web`) | 작업 서버 (`worker`) |
+| | 웹 서버 (`api.jar`) | 작업 서버 (`batch.jar`) |
 |---|---|---|
-| 하는 일 | 화면 · API · 로그인 · 추천 채팅 | 새벽 파이프라인 · 관리 API로 요청한 잡 |
-| 주소 | `127.0.0.1:8097` (tailscale serve로 바깥에) | `127.0.0.1:8098` (바깥에 열지 않음) |
+| 하는 일 | 화면 · API · 로그인 · 사용자 데이터 · 추천 채팅 | 수집 · 정리 · 리뷰 분석 · 한줄평 · 임베딩: 새벽 파이프라인 · 관리 API로 요청한 잡 |
+| 주소 | `127.0.0.1:8097` (tailscale serve로 바깥에) | 없음 (웹 서버 없이 뜬다) |
 | launchd | `dev.seomyeongin.ott-curator`, 항상 켜짐 | `…-worker`, 새벽 4시 · 로그인할 때 · 잡 요청이 오면 켜지고 할 일이 없으면 2분 뒤 꺼짐 |
 | 다시 시작 | 언제든 | 배치가 쉴 때만 (배포 스크립트가 일하는 중이면 건드리지 않는다) |
 
@@ -152,7 +158,8 @@ npm install && npm run dev                  # http://localhost:5175
 - **서버끼리 알리기는 Postgres로**: 배치가 홈에 보일 데이터를 바꾸면 `NOTIFY home_changed` → 웹 서버가 `LISTEN`하다가 홈 캐시를 비운다.
   잡을 실행하는 서버는 advisory lock으로 하나만. 작업 서버가 뜰 때 지난번에 끊긴 실행(STARTED로 남은 것)을 FAILED로 정리 → `restart`로 이어서.
   웹 서버 1대 · 사용자 몇 명이라 Redis 없이 Postgres 하나로 충분하다 (웹 서버를 여러 대로 늘리면 세션 · 캐시 공유용으로 검토).
-- **알림**: `.env`에 `OTT_NOTIFY_URL`(예: ntfy 주제 주소)을 넣으면 파이프라인 결과 · 실패를 보낸다. 비어 있으면 로그만.
+- **알림**: `.env`에 텔레그램 봇(`OTT_TELEGRAM_BOT_TOKEN` · `OTT_TELEGRAM_CHAT_ID`)을 넣으면 파이프라인 결과 · 실패를 봇으로 보낸다.
+  없으면 `OTT_NOTIFY_URL`(예: ntfy 주제 주소)로, 둘 다 비어 있으면 로그만.
 - **DB 마이그레이션은 추가만**: 웹 서버만 새로 배포할 때 작업 서버는 예전 코드로 돌 수 있다. 컬럼 삭제 · 이름 변경은 배치가 쉴 때 배포
   (작업 서버가 일하는 중에 새 마이그레이션이 있으면 배포 스크립트가 멈춘다, `--force`로 무시).
 - 웹 서버는 launchd(로그인하면 자동 시작 · 죽으면 다시 시작)로 `127.0.0.1:8097`에 띄우고, 화면 빌드도 같은 주소에서 제공한다(`OTT_WEB_DIST`).
@@ -163,8 +170,8 @@ npm install && npm run dev                  # http://localhost:5175
   (`.env`의 `OTT_SCHEDULE_ENABLED`는 개발용, 상시 운영에서 끄려면 `OTT_SERVICE_SCHEDULE_ENABLED=false`).
 - DB 컨테이너는 `restart: unless-stopped` → Docker가 뜨면 함께 뜬다.
 - 로그: `~/Library/Logs/ott-curator/api.log`(웹) · `batch.log`(작업). 웹 서버 다시 시작: `launchctl kickstart -k gui/$(id -u)/dev.seomyeongin.ott-curator`
-- 개발할 때는 운영 서버와 포트가 겹치므로 `bootRun` 전에 `launchctl bootout gui/$(id -u)/dev.seomyeongin.ott-curator`.
-  개발 서버는 역할 `all`(한 서버에서 화면 · API · 배치, 관리 API가 잡을 바로 실행).
+- 개발할 때는 운영 서버와 포트가 겹치므로 `:api:bootRun` 전에 `launchctl bootout gui/$(id -u)/dev.seomyeongin.ott-curator`.
+  개발용 작업 서버(`:batch:bootRun`)는 운영 작업 서버와 같은 advisory lock을 쓰므로 둘 중 하나만 잡을 돌린다.
 
 ## 수집 잡 (관리 API, HTTP Basic)
 
@@ -186,16 +193,17 @@ curl -u admin:비밀번호 -X POST localhost:8097/api/admin/jobs/executions/{id}
 curl -u admin:비밀번호 -X POST 'localhost:8097/api/admin/jobs/reviewAnalyzeJob?limit=100'  # 리뷰 100개만 맛보기
 curl -u admin:비밀번호 -X POST localhost:8097/api/admin/jobs/pipeline        # 오늘 새벽 파이프라인 처음부터 다시
 curl -u admin:비밀번호 localhost:8097/api/admin/jobs/pipeline                 # 최근 파이프라인 (끝낸 잡 · 실패한 잡)
-curl -u admin:비밀번호 localhost:8097/api/admin/jobs/requests                 # 잡 요청 (웹 · 작업 서버로 나눠 돌릴 때)
+curl -u admin:비밀번호 localhost:8097/api/admin/jobs/requests                 # 잡 요청 (대기 · 실행 결과)
 ```
 
-웹 서버(`web`)에서는 실행 · 재시작 요청이 큐에 들어가고(응답: 요청 id · `QUEUED`), 작업 서버가 꺼내 실행한다.
-한 서버(`all`, 개발)에서는 바로 실행하고 실행 정보를 돌려준다. 매일 자동 실행(새벽 파이프라인)은 `OTT_SCHEDULE_ENABLED=true`로 켠다 (개발 기본 꺼짐).
+웹 서버는 잡을 직접 실행하지 않는다: 실행 · 재시작 요청을 큐(`job_request`)에 넣고(응답: 요청 id · 아직 꺼내지 않음) 작업 서버를 깨우면,
+작업 서버가 꺼내 실행한다. 실행 기록은 웹 서버가 Spring Batch 테이블(`batch_*`, Flyway가 만든다)을 직접 읽어 보여 준다.
+매일 자동 실행(새벽 파이프라인)은 작업 서버에서 `OTT_SCHEDULE_ENABLED=true`일 때 (개발 기본 꺼짐, 상시 운영은 켜짐).
 
 ## 정규화 (Step 2)
 
 - **공통 장르** 19개: TMDB 영화 장르와 TV 묶음 장르("Action & Adventure" → 액션+모험)를 한 체계로. 매핑은 `V2__normalize.sql`.
-- **태그 사전**: `backend/src/main/resources/normalize/tags.tsv` (code · 한글 이름 · 분류 · 동의어). TMDB 키워드를 동의어로 태그에 연결한다.
+- **태그 사전**: `backend/batch/src/main/resources/normalize/tags.tsv` (code · 한글 이름 · 분류 · 동의어). TMDB 키워드를 동의어로 태그에 연결한다.
   사전에 없는 키워드 중 5편 이상에 붙은 것은 `tag_candidate`에 빈도순으로 쌓인다 → 보고 사전에 추가한 뒤 잡을 다시 돌린다.
 - **품질점수**(`title_quality`): 소스·영화/드라마별로 투표 수 보정(Bayesian, m=투표 수 중앙값·최소 50) → 백분위 →
   투표 신뢰도로 가중 평균하되 "중간" 가상 의견을 섞어 표가 적은 작품이 과장되지 않게 한다. 장르 안 백분위(`genre_pct`)도 함께 계산.
@@ -266,7 +274,7 @@ API: `GET/PUT /api/me/subscriptions`, `PUT/DELETE /api/titles/{id}/reaction|watc
 ## 테스트
 
 ```bash
-cd backend && ./gradlew test      # Docker 필요 (Testcontainers로 pgvector Postgres를 띄움)
+cd backend && ./gradlew test      # core · api · batch 모듈 전부. Docker 필요 (Testcontainers로 pgvector Postgres를 띄움)
 cd frontend && npm run lint && npm run build   # 린트 · 타입 체크 · 빌드
 cd frontend && npm run test:e2e   # Playwright e2e (PC · 모바일). API는 e2e/fixtures/api.json 가짜 응답이라 백엔드 없이 돈다
 ```

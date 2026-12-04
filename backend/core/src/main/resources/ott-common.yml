@@ -1,0 +1,89 @@
+# 웹 서버(api)와 작업 서버(batch)가 같이 쓰는 설정. 각 서버의 application.yml이 가져온다 (spring.config.import)
+# 서버마다 다른 것(포트 · 배치 · 작업 서버 · 알림)은 그쪽 application.yml에
+spring:
+  threads:
+    virtual:
+      enabled: true   # Java 21 가상 스레드: TMDB · Ollama 같은 I/O 대기가 많은 작업에 유리
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5435/ott}
+    username: ${DB_USER:ott}
+    password: ${DB_PASSWORD:ott}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # 스키마는 Flyway만 바꾼다
+  flyway:
+    enabled: true
+
+ott:
+  web:
+    # 화면 빌드 폴더. 지정하면 API와 같은 주소에서 화면도 제공한다 (상시 운영). 개발 중에는 비워 두고 Vite(5175)를 쓴다
+    dist: ${OTT_WEB_DIST:}
+  auth:
+    # 첫 계정(지금까지의 표시가 들어 있는 주인 계정). 비밀번호가 없으면 임시 비밀번호를 로그에 한 번 출력
+    owner-username: ${OTT_OWNER_USERNAME:owner}
+    owner-password: ${OTT_OWNER_PASSWORD:}
+    owner-name: ${OTT_OWNER_NAME:나}
+    # 가족 가입용 초대 코드. 비어 있으면 가입을 받지 않는다
+    invite-code: ${OTT_INVITE_CODE:}
+    # 포트폴리오 방문자용 체험 계정 (비밀번호 없이 버튼으로 로그인, 매일 04:30 초기화). 가족만 쓸 때는 꺼 둔다
+    demo-enabled: ${OTT_DEMO_ENABLED:false}
+  # 광고를 붙여 배포할 때 true → 비상업 라이선스 소스(IMDb 데이터셋 등)가 꺼진다
+  commercial-mode: ${COMMERCIAL_MODE:false}
+  admin:
+    username: ${OTT_ADMIN_USER:admin}
+    password: ${OTT_ADMIN_PASSWORD:}   # 비어 있으면 서버가 뜰 때 임시 비밀번호를 만들어 로그에 한 번 출력
+  tmdb:
+    api-key: ${TMDB_API_KEY:}           # v3 API 키 또는 v4 읽기 토큰
+    base-url: https://api.themoviedb.org/3
+    region: KR
+    language: ko-KR
+    requests-per-second: 20             # TMDB 한도(약 40~50/s)보다 넉넉히 낮게
+    max-retries: 3
+    # 수집할 OTT (TMDB provider 이름과 공백 · 대소문자 무시하고 비교)
+    provider-names:
+      - Netflix
+      - TVING
+      - wavve
+      - Coupang Play
+      - Disney Plus
+      - Watcha
+      - Apple TV          # Apple TV+ (TMDB가 2025년에 'Apple TV'로 이름 변경, provider 350)
+      - Amazon Prime Video
+    monetization-types: flatrate        # 구독형만 (rent · buy 제외)
+    max-pages-per-query: 500            # TMDB discover 최대 500페이지(1만 건)
+    detail-refresh-days: 7              # 상세 정보를 다시 가져오는 주기
+  imdb:
+    enabled: true
+    ratings-url: https://datasets.imdbws.com/title.ratings.tsv.gz
+    episodes-url: https://datasets.imdbws.com/title.episode.tsv.gz   # 에피소드 → 시리즈·시즌 (시즌 평점용)
+    data-dir: ${OTT_DATA_DIR:data}
+  netflix:
+    top10-url: https://www.netflix.com/tudum/top10/data/all-weeks-countries.tsv   # 넷플릭스 공식 국가별 주간 TOP 10
+  llm:
+    ollama-url: ${OLLAMA_URL:http://localhost:11434}
+    ollama-timeout: 5m
+    anthropic-api-key: ${ANTHROPIC_API_KEY:}
+    review-model: gemma4:26b
+    # 재판정: ollama(로컬 Qwen, 기본) | claude(claude-haiku-5-5로 모델도 바꿀 것) | none
+    # 실측: qwen3.8:27b think 끔 리뷰당 약 15초(하나씩), think 켬은 너무 느려 쓰지 않음 → 묶어서 보낸다
+    escalation: ollama
+    escalation-model: qwen3.8:27b
+    chat-model: gemma4:26b            # 채팅 추천 (조건 뽑기 · 고르기)
+    embedding-model: bge-m3           # 뜻으로 찾기 · 취향 추천 (다국어, 1024차원). 바꾸면 V8의 vector(1024)도 맞출 것
+    escalation-threshold: 0.85         # 맛보기에서 gemma가 거의 0.9+ 확신 → 0.7은 1%만 걸려 상향
+    summary-provider: auto             # auto | claude | ollama
+    summary-claude-model: claude-sonnet-5-5
+    summary-ollama-model: gemma4:26b   # 리뷰 분석과 같은 모델 (메모리 교체 없음)
+  review:
+    min-length: 20
+    max-per-title: 100
+    max-chars: 4000
+    batch-size: 5                      # 실측: gemma4:26b로 5개 묶음 약 15초
+    summary-min-reviews: 10
+    summary-max-per-run: 200
+  schedule:
+    # 새벽 파이프라인 (기본 꺼짐). 수집 → IMDb → 정리 → 넷플릭스 → 리뷰 분석 → 한줄평 → 임베딩을 앞 잡이 끝나면 다음 순서로.
+    # 일요일엔 위키데이터 수상 기록을 맨 앞에. 순서는 NightlyPipeline 참고
+    enabled: ${OTT_SCHEDULE_ENABLED:false}
+    pipeline-at: "04:00"

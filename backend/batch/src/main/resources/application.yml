@@ -1,0 +1,24 @@
+# 작업 서버: 수집 · 정리 · 리뷰 분석 · 한줄평 · 임베딩 · 새벽 파이프라인 · 쌓인 잡 요청. 웹 서버(포트)가 없다
+spring:
+  application:
+    name: ott-curator-batch
+  config:
+    import: classpath:ott-common.yml
+  main:
+    web-application-type: none
+  batch:
+    job:
+      enabled: false   # 뜰 때 잡을 자동 실행하지 않는다 (새벽 파이프라인 · 잡 요청으로만)
+    jdbc:
+      initialize-schema: never   # BATCH_* 테이블은 Flyway(V16)가 만든다 (웹 서버도 읽으므로)
+
+ott:
+  worker:
+    idle-exit: ${OTT_WORKER_IDLE_EXIT:2m}   # 이만큼 할 일이 없으면 종료 (0이면 계속 켜 둠: 개발)
+    run-on-start: true                       # 테스트에서는 끄고 직접 부른다
+  # 파이프라인 결과 · 실패 알림. 텔레그램 봇(토큰 + chat id)이 있으면 그쪽으로,
+  # 아니면 notify-url(ntfy 주제 주소 등, 본문을 POST). 둘 다 비어 있으면 로그만
+  notify-url: ${OTT_NOTIFY_URL:}
+  notify:
+    telegram-token: ${OTT_TELEGRAM_BOT_TOKEN:}
+    telegram-chat-id: ${OTT_TELEGRAM_CHAT_ID:${OTT_TELEGRAM_BOT_ID:}}   # 받는 사람(대화) id. 예전 이름 OTT_TELEGRAM_BOT_ID도 읽는다

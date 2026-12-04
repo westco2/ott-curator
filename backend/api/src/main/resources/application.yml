@@ -1,0 +1,29 @@
+# 웹 서버: 화면 · API · 사용자 데이터. 잡은 직접 돌리지 않고 job_request에 넣은 뒤 작업 서버를 깨운다
+spring:
+  application:
+    name: ott-curator-api
+  config:
+    import: classpath:ott-common.yml
+
+server:
+  port: ${SERVER_PORT:8097}   # 8091(pantry-chef) · 8095(my-home-control)와 겹치지 않게
+  servlet:
+    session:
+      timeout: 12h
+      cookie:
+        http-only: true
+        same-site: lax
+  mime-mappings:
+    webmanifest: application/manifest+json   # 홈 화면에 추가(PWA)용
+
+ott:
+  worker:
+    wake-command: ${OTT_WORKER_WAKE_COMMAND:}   # 잡 요청을 넣은 뒤 작업 서버를 깨우는 명령 (launchctl kickstart …). 비면 깨우지 않음
+  home:
+    listen: true                                # 작업 서버의 홈 변경 신호(LISTEN)를 받아 홈 캐시를 비운다
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
