@@ -15,6 +15,7 @@ import { RecommendPage } from './pages/RecommendPage'
 import { SearchPage } from './pages/SearchPage'
 import { TitlePage } from './pages/TitlePage'
 import { Toaster } from './components/Toaster'
+import { MarkSheet } from './components/MarkSheet'
 
 export default function App() {
   return (
@@ -64,6 +65,7 @@ function Layout() {
         <NavLink to="/recommend"><Sparkles size={22} aria-hidden /><span>추천받기</span></NavLink>
         <NavLink to="/my"><Bookmark size={22} aria-hidden /><span>내 목록</span></NavLink>
       </nav>
+      <MarkSheet />
       <Toaster />
       <footer className="footer muted">
         <p><strong>오늘 뭐 볼까?</strong> · 여러 OTT의 작품을 한곳에서 모아 보는 개인 비상업 프로젝트</p>

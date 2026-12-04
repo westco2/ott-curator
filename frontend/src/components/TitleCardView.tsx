@@ -1,5 +1,8 @@
 import { Link } from 'react-router'
 import { CardMarks } from './ReactionButtons'
+import { MarkBadges } from './MarkSheet'
+import { openMarkSheet } from './sheetStore'
+import { longPress } from './longPress'
 import { useCanHover } from './useCanHover'
 import { useMarks } from './useMarks'
 import { TMDB_IMAGE, type Provider, type TitleCard } from '../api/client'
@@ -42,7 +45,7 @@ export function TitleCardView({ title, providerById, showType = true, note, dimD
   const tmdb = trustedScore(title.tmdbScore, title.tmdbVotes)
   return (
     <li className={`card${dimDisliked && marks.disliked.has(title.id) ? ' is-disliked' : ''}`}>
-      <Link to={`/title/${title.id}`} className="card-link">
+      <Link to={`/title/${title.id}`} className="card-link" {...(canHover ? {} : longPress(() => openMarkSheet(title)))}>
         <div className="poster">
           {title.posterPath ? (
             <img src={`${TMDB_IMAGE}/w342${title.posterPath}`} alt="" loading="lazy" />
@@ -51,6 +54,7 @@ export function TitleCardView({ title, providerById, showType = true, note, dimD
           )}
           {showType && <span className="badge">{title.type === 'MOVIE' ? '영화' : '드라마'}</span>}
           {note && <span className="badge note">{note}</span>}
+          {!canHover && <MarkBadges liked={marks.liked.has(title.id)} watched={marks.watched.has(title.id)} />}
         </div>
         <div className="body">
           <h2 title={title.originalTitle ?? undefined}>{title.titleKo ?? title.originalTitle}</h2>

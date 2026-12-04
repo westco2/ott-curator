@@ -5,6 +5,9 @@ import { ChevronLeft, ChevronRight, Heart, Info } from 'lucide-react'
 import { QualityBadge } from './TitleCardView'
 import { trustedScore } from './scores'
 import { CardMarks } from './ReactionButtons'
+import { MarkBadges } from './MarkSheet'
+import { openMarkSheet } from './sheetStore'
+import { longPress } from './longPress'
 import { useCanHover } from './useCanHover'
 import { useMarks } from './useMarks'
 import { ProviderLogo } from './ProviderLogo'
@@ -227,10 +230,12 @@ export function Row({ row }: { row: HomeRow }) {
                     title={t.titleKo ?? t.originalTitle ?? undefined}
                     tabIndex={visible ? 0 : -1}
                     draggable={false}
+                    {...(canHover ? {} : longPress(() => openMarkSheet(t)))}
                   >
                     <span className="row-poster">
                       {top10 && <span className={`rank${rank >= 10 ? ' wide' : ''}`} aria-hidden>{rank}</span>}
                       {season && <span className="row-season" aria-hidden>{season}</span>}
+                      {!canHover && <MarkBadges liked={marks.liked.has(t.id)} watched={marks.watched.has(t.id)} />}
                       {t.posterPath && (
                         <img src={`${TMDB_IMAGE}/w342${t.posterPath}`} alt="" loading="lazy" draggable={false} />
                       )}

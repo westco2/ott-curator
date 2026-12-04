@@ -119,3 +119,62 @@ test('저장에 실패하면 알림으로 알려 주고 화면은 되돌린다',
   await expect(page.getByRole('status').locator('.toast.error')).toContainText('저장하지 못했어요')
   await expect(group.getByRole('button', { name: '좋아요' })).toHaveAttribute('aria-pressed', 'false')
 })
+
+/** 터치로 길게 누르기 (뗀 뒤 따라오는 클릭까지) */
+async function longPress(card: import('@playwright/test').Locator) {
+  const b = (await card.boundingBox())!
+  const at = { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: b.x + b.width / 2, clientY: b.y + b.height / 3 }
+  await card.dispatchEvent('pointerdown', at)
+  await card.page().waitForTimeout(600)
+  await card.dispatchEvent('pointerup', at)
+  await card.dispatchEvent('click')
+}
+
+test('휴대폰: 카드를 길게 누르면 상세로 가지 않고 표시 시트, 표시하면 카드에 배지', async ({ page, api, isMobile }) => {
+  test.skip(!isMobile)
+  const server = markServer()
+  await api(server.overrides)
+  await page.goto('/')
+  const card = page.locator('.row-track .row-card').first()
+  await longPress(card)
+  const sheet = page.getByRole('dialog')
+  await expect(sheet).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
+  await sheet.getByRole('button', { name: '좋아요' }).click()
+  await sheet.getByRole('button', { name: '봤어요' }).click()
+  await expect(sheet.getByRole('button', { name: '좋아요' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.toaster.top .toast')).toBeVisible()
+  await expect.poll(() => server.calls).toEqual(['PUT reaction {"reaction":"LIKE"}', 'PUT watched'])
+
+  // 바깥을 누르면 닫히고, 카드에 좋아요 · 봤어요 배지
+  await page.locator('.sheet-backdrop').click({ position: { x: 10, y: 10 } })
+  await expect(sheet).toHaveCount(0)
+  await expect(card.locator('.mark-badge')).toHaveCount(2)
+
+  // 짧게 누르면 예전처럼 상세로
+  await card.click()
+  await expect(page).toHaveURL(/\/title\/\d+/)
+})
+
+test('휴대폰: 길게 누르다 움직이면(줄 넘기기) 시트가 뜨지 않는다', async ({ page, api, isMobile }) => {
+  test.skip(!isMobile)
+  await api(markServer().overrides)
+  await page.goto('/')
+  const card = page.locator('.row-track .row-card').first()
+  const b = (await card.boundingBox())!
+  const at = { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: b.x + 20, clientY: b.y + 40 }
+  await card.dispatchEvent('pointerdown', at)
+  await card.dispatchEvent('pointermove', { ...at, clientX: at.clientX - 40 })
+  await page.waitForTimeout(600)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('휴대폰: 로그인하면 처음 한 번 길게 누르기 안내', async ({ page, api, isMobile }) => {
+  test.skip(!isMobile)
+  await api(markServer().overrides)
+  await page.goto('/')
+  await expect(page.locator('.toast')).toContainText('길게 누르면')
+  await page.reload()
+  await page.waitForTimeout(2000)
+  await expect(page.locator('.toast')).toHaveCount(0)
+})
