@@ -24,10 +24,24 @@
 | 둘러보기 | 작품 상세 |
 |---|---|
 | ![둘러보기](docs/screenshots/browse.png) | ![상세](docs/screenshots/detail.png) |
-| **리뷰 여론** (TMDB 사용자 리뷰 AI 분석) | **모바일** |
-| ![리뷰 여론](docs/screenshots/detail-reviews.png) | <img src="docs/screenshots/mobile-home.png" width="195" alt="모바일 홈"> <img src="docs/screenshots/mobile-detail.png" width="195" alt="모바일 상세"> |
-| **제작 · 출연 전체 보기** | **사람별 작품** (국내 OTT에서 볼 수 있는 것만) |
-| ![제작 · 출연](docs/screenshots/credits.png) | ![사람](docs/screenshots/person.png) |
+| **리뷰 여론** (TMDB 사용자 리뷰 AI 분석) | **제작 · 출연 전체 보기** |
+| ![리뷰 여론](docs/screenshots/detail-reviews.png) | ![제작 · 출연](docs/screenshots/credits.png) |
+
+**사람별 작품**: 그 사람이 나온 작품 중 국내 OTT에서 볼 수 있는 것만, 배역과 함께
+
+![사람](docs/screenshots/person.png)
+
+**모바일**: 홈 · 작품 상세 · 사람별 작품
+
+<p align="center">
+  <img src="docs/screenshots/mobile-home.png" width="250" alt="모바일 홈">
+  <img src="docs/screenshots/mobile-detail.png" width="250" alt="모바일 상세">
+  <img src="docs/screenshots/mobile-person.png" width="250" alt="모바일 사람별 작품">
+</p>
+
+**계절 · 기념일 줄**: 그 시기에만 홈에 나온다 (12월엔 크리스마스 · 겨울, 11월엔 빼빼로데이 · 수능, 명절엔 가족과 함께)
+
+![크리스마스 줄](docs/screenshots/seasonal.png)
 
 **미국 넷플릭스 TOP 10**: 한국에서 볼 수 없는 작품은 순위 자리를 지키며 이유를 적은 카드로
 
@@ -35,30 +49,53 @@
 
 ## 아키텍처
 
+서버는 두 개다. **웹 서버**는 늘 켜져 사용자 요청을 받고, **작업 서버**는 새벽에만 켜져 데이터를 모으고 AI로 다듬은 뒤 스스로 꺼진다.
+둘은 서로 직접 부르지 않고 **DB로만 대화**한다(잡 요청 큐 · Postgres NOTIFY).
+
+```mermaid
+flowchart TB
+  USER(["가족 · 방문자<br/>휴대폰(PWA) · PC 브라우저"])
+  SRC["외부 데이터<br/>TMDB · IMDb · 넷플릭스 TOP 10 · 위키데이터"]
+
+  subgraph MAC["맥미니 한 대 · launchd로 상시 운영"]
+    direction TB
+    API["<b>웹 서버</b> api.jar · 늘 켜져 있음<br/>React 화면 · 검색 · 추천 · 로그인 · 내 목록"]
+    BATCH["<b>작업 서버</b> batch.jar · 필요할 때만 켜짐<br/>새벽 파이프라인 · 일이 끝나면 스스로 꺼짐"]
+    DB[("<b>PostgreSQL 17</b><br/>작품 · 평점 · 리뷰 분석 · 태그<br/>임베딩(pgvector) · 사용자 데이터")]
+    LLM["<b>Ollama 로컬 LLM</b><br/>Gemma 4 · Qwen · bge-m3"]
+  end
+
+  CLAUDE["Claude API (선택)<br/>한줄평"]
+
+  USER == "HTTPS · Tailscale" ==> API
+  API <--> DB
+  API -- "채팅 추천 · 뜻으로 찾기" --> LLM
+  SRC -- "매일 새벽 4시 수집" --> BATCH
+  BATCH -- "적재" --> DB
+  BATCH -- "리뷰 분류 · 태깅 · 임베딩" --> LLM
+  BATCH -.-> CLAUDE
+  API -. "① 잡 요청 (DB 큐 job_request)" .-> BATCH
+  BATCH -. "② 홈 갱신 알림 (NOTIFY)" .-> API
+```
+
+**새벽 파이프라인** (작업 서버, 앞 잡이 끝나야 다음 잡. 끊겨도 이어서 돈다)
+
 ```mermaid
 flowchart LR
-  subgraph SRC["외부 데이터"]
-    TMDB["TMDB API<br/>작품 · OTT · 리뷰"]
-    IMDB["IMDb 데이터셋<br/>평점 · 에피소드"]
-    NF["넷플릭스 TOP 10"]
-    WD["위키데이터<br/>수상 기록"]
+  subgraph COLLECT["1 · 모으기"]
+    direction TB
+    T["TMDB<br/>작품 · OTT · 리뷰 · 출연진"] --> I["IMDb<br/>평점 · 시즌별 평점"]
   end
-  subgraph MAC["맥미니 (launchd 상시 운영)"]
-    BATCH["작업 서버 batch.jar: Spring Batch (새벽 파이프라인)<br/>수집 → IMDb → 정리 → 넷플릭스 → 리뷰 분석 → 한줄평 → LLM 태깅 → 임베딩<br/>할 일이 없으면 스스로 꺼짐"]
-    API["웹 서버 api.jar: Spring Boot API<br/>+ React 화면 제공 · 사용자 데이터"]
-    DB[("PostgreSQL 17<br/>pgvector · pg_trgm")]
-    LLM["Ollama 로컬 LLM<br/>Gemma 4 · Qwen · bge-m3"]
+  subgraph CLEAN["2 · 다듬기"]
+    direction TB
+    N["정리<br/>장르 · 키워드→태그 · 품질점수"] --> F["넷플릭스 TOP 10<br/>영어 제목 → 작품 연결"]
   end
-  CLAUDE["Claude API<br/>(선택: 한줄평 · 재판정)"]
-  WEB["React 19 SPA · PWA"]
-  SRC --> BATCH --> DB
-  BATCH <--> LLM
-  BATCH -.-> CLAUDE
-  API <--> DB
-  API <--> LLM
-  API -. "잡 요청 (job_request)" .-> BATCH
-  BATCH -. "홈 캐시 비우기 (NOTIFY)" .-> API
-  WEB -- "Tailscale" --> API
+  subgraph AI["3 · AI로 이해하기 (로컬 LLM, 비용 0)"]
+    direction TB
+    R["리뷰 분석<br/>Gemma 분류 → Qwen 재판정"] --> S["AI 한줄평"] --> G["LLM 태깅<br/>분위기 · 시기 · 누구와"] --> E["임베딩<br/>bge-m3"]
+  end
+  DONE(["홈 갱신 · 텔레그램 알림"])
+  COLLECT --> CLEAN --> AI --> DONE
 ```
 
 | 영역 | 사용 기술 |
@@ -84,12 +121,12 @@ flowchart LR
 - **한국어 검색**: 띄어쓰기를 무시한 정규화 제목 · 원제 · 초성을 pg_trgm으로 함께 찾고, 정확히 같은 제목을 먼저 보여 준다.
 - **넷플릭스식 홈의 디테일**: 줄 수십 개를 이어서 불러오면서도 뒤로 가기 하면 스크롤과 줄마다 가로 위치를 되살린다
   (history 항목별로 기억, `content-visibility` 높이를 기억해 모바일에서 위치가 밀리지 않게).
-- **테스트**: 실제 Postgres(pgvector · pg_trgm)를 Testcontainers로 띄운 백엔드 테스트 84개, 가짜 API로 도는 Playwright e2e를 PC · 모바일로.
+- **테스트**: 실제 Postgres(pgvector · pg_trgm)를 Testcontainers로 띄운 백엔드 테스트 120개, 가짜 API로 도는 Playwright e2e를 PC · 모바일로.
   푸시마다 GitHub Actions에서 모두 돈다.
 
 ## 지금 규모 (2026-12)
 
-작품 34,942편 · OTT 8곳 · 리뷰 17,039개 중 16,920개 분석 · AI 한줄평 400편 · 수상 기록 12,007건 · 임베딩 34,942개
+작품 35,224편 · OTT 8곳 · 리뷰 17,057개 중 16,938개 분석 · AI 한줄평 446편 · 수상 기록 12,007건 · 임베딩 35,224개 · 태그 156종(LLM 태깅으로 채우는 중)
 
 자세한 설계는 [docs/DESIGN.md](docs/DESIGN.md). 아래는 개발 · 운영 문서.
 
