@@ -1,6 +1,12 @@
 package dev.seomyeongin.ott.config;
 
+import java.net.ConnectException;
+import java.net.NoRouteToHostException;
+import java.net.UnknownHostException;
+import java.net.http.HttpConnectTimeoutException;
+import java.nio.channels.UnresolvedAddressException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -28,14 +34,50 @@ public record OttProperties(
             List<String> providerNames,
             String monetizationTypes,
             int maxPagesPerQuery,
-            int detailRefreshDays) {
+            int detailRefreshDays,
+            ConnectRetry connectRetry) {
+
+        public Tmdb {
+            connectRetry = connectRetry == null ? ConnectRetry.NONE : connectRetry;
+        }
 
         public boolean hasApiKey() {
             return apiKey != null && !apiKey.isBlank();
         }
     }
 
-    public record Imdb(boolean enabled, String ratingsUrl, String episodesUrl, Path dataDir) {
+    public record Imdb(boolean enabled, String ratingsUrl, String episodesUrl, Path dataDir, ConnectRetry connectRetry) {
+
+        public Imdb {
+            connectRetry = connectRetry == null ? ConnectRetry.NONE : connectRetry;
+        }
+    }
+
+    /**
+     * 연결 자체가 안 될 때(인터넷 끊김 · DNS 실패 · 연결 거부) 다시 시도하기 전에 기다릴 간격들. 개수가 곧 재시도 횟수.
+     * 비어 있으면(기본) 따로 두지 않는다. 웹 서버가 사용자 요청을 오래 붙잡지 않도록 작업 서버 설정에서만 켠다.
+     */
+    public record ConnectRetry(List<Duration> waits) {
+
+        public static final ConnectRetry NONE = new ConnectRetry(List.of());
+
+        public ConnectRetry {
+            waits = waits == null ? List.of() : List.copyOf(waits);
+        }
+
+        /** 상태 코드 없이 연결 단계에서 난 오류인가 (다른 예외에 감싸여 와도 원인을 따라가 본다) */
+        public static boolean isConnectFailure(Throwable e) {
+            int depth = 0;
+            for (Throwable t = e; t != null && depth++ < 16; t = t.getCause()) {
+                if (t instanceof ConnectException || t instanceof NoRouteToHostException
+                        || t instanceof UnknownHostException || t instanceof UnresolvedAddressException
+                        || t instanceof HttpConnectTimeoutException
+                        || (t.getMessage() != null && t.getMessage().contains("Network is unreachable"))) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     /** 새벽 파이프라인: pipelineAt 이후 그날 한 번 (놓쳤으면 작업 서버가 켜질 때 따라잡는다) */

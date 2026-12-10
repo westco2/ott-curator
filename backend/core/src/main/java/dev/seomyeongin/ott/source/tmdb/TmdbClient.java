@@ -2,6 +2,7 @@ package dev.seomyeongin.ott.source.tmdb;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -15,6 +16,7 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriBuilder;
 
 import dev.seomyeongin.ott.config.OttProperties;
+import dev.seomyeongin.ott.config.OttProperties.ConnectRetry;
 import dev.seomyeongin.ott.domain.TitleType;
 import dev.seomyeongin.ott.source.tmdb.TmdbModels.DiscoverPage;
 import dev.seomyeongin.ott.source.tmdb.TmdbModels.ProviderList;
@@ -25,6 +27,7 @@ import tools.jackson.databind.JsonNode;
  * <ul>
  *   <li>초당 요청 수 제한 (여러 스레드 공유)</li>
  *   <li>429 · 5xx · 네트워크 오류는 지수 백오프로 재시도, 4xx는 바로 실패</li>
+ *   <li>연결 자체가 안 될 때는 connect-retry.waits가 있으면 그 간격으로 더 길게 기다린다 (작업 서버만 켠다)</li>
  *   <li>v3 API 키(쿼리 파라미터)와 v4 읽기 토큰(Bearer) 모두 지원</li>
  * </ul>
  */
@@ -138,6 +141,7 @@ public class TmdbClient {
 
     private <T> T withRetry(String path, Supplier<T> call) {
         int attempt = 0;
+        int connectAttempt = 0;
         while (true) {
             rateLimiter.acquire();
             try {
@@ -150,10 +154,20 @@ public class TmdbClient {
                 }
                 backoff(path, ++attempt, retryAfter(e), status.value());
             } catch (ResourceAccessException e) {
-                if (attempt >= props.maxRetries()) {
+                List<Duration> connectWaits = props.connectRetry().waits();
+                if (!connectWaits.isEmpty() && ConnectRetry.isConnectFailure(e)) {
+                    if (connectAttempt >= connectWaits.size()) {
+                        throw new TmdbApiException("TMDB 연결 실패 " + path, e);
+                    }
+                    Duration wait = connectWaits.get(connectAttempt++);
+                    log.warn("TMDB {} 연결 안 됨, 재시도 {}/{} ({}ms 후): {}", path, connectAttempt, connectWaits.size(),
+                            wait.toMillis(), e.getMessage());
+                    sleep(path, wait);
+                } else if (attempt >= props.maxRetries()) {
                     throw new TmdbApiException("TMDB 연결 실패 " + path, e);
+                } else {
+                    backoff(path, ++attempt, null, -1);
                 }
-                backoff(path, ++attempt, null, -1);
             }
         }
     }
@@ -170,6 +184,10 @@ public class TmdbClient {
     private void backoff(String path, int attempt, Duration retryAfter, int status) {
         Duration wait = retryAfter != null ? retryAfter : Duration.ofMillis(500L * (1L << (attempt - 1)));
         log.warn("TMDB {} 재시도 {}/{} ({}ms 후, status={})", path, attempt, props.maxRetries(), wait.toMillis(), status);
+        sleep(path, wait);
+    }
+
+    private static void sleep(String path, Duration wait) {
         try {
             Thread.sleep(wait);
         } catch (InterruptedException ie) {
