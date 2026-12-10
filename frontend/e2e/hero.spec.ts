@@ -41,6 +41,17 @@ test('대표 작품: 손으로 넘기고, 마지막 다음은 처음으로', asy
   }
 })
 
+test('움직임 줄이기 설정이면 홈에 계속 도는 애니메이션이 없다 (e2e는 이 설정으로 돈다)', async ({ page }) => {
+  // 배경 확대처럼 계속 도는 애니메이션은 화면 없는 Chromium에서 CPU를 크게 써서, 병렬 e2e의 홈이 5초 안에 뜨지 못했다 (OTT-3)
+  await page.goto('/')
+  await expect(page.locator('.hero-slide.on')).toBeVisible()
+  await expect(page.locator('.row-card').first()).toBeVisible()
+  expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), 'playwright.config.ts의 reducedMotion').toBe(true)
+  await expect.poll(() => page.evaluate(() => document.getAnimations()
+    .filter((a) => a.playState === 'running')
+    .map((a) => (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'animation'))).toEqual([])
+})
+
 test('휴대폰: 배경 이미지를 자르지 않고 16:9로 보여 준다', async ({ page, isMobile }) => {
   test.skip(!isMobile)
   await page.goto('/')
