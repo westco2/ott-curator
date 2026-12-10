@@ -2,6 +2,10 @@ import { API, expect, HOME_FIRST_TITLE, LOGGED_IN, normalize, test } from './fix
 
 type Marks = { liked: number[]; disliked: number[]; watched: number[] }
 
+/** 휴대폰에서 로그인하면 1.5초 뒤 길게 누르기 안내 알림이 뜨고 앞 알림을 바꿔 버린다 → 알림을 보는 시험은 안내를 이미 본 것으로 */
+const skipLongPressHint = (page: import('@playwright/test').Page) =>
+  page.addInitScript(() => localStorage.setItem('hint.longPress', '1'))
+
 /** 표시 API를 흉내 낸다: PUT/DELETE를 받으면 marks가 바뀌고, 다음 /api/me/marks 응답에 반영된다 */
 function markServer(start: Marks = { liked: [], disliked: [], watched: [] }) {
   const marks: Marks = structuredClone(start)
@@ -84,6 +88,7 @@ test('관심 없음 표시한 작품은 목록에서 빠지지 않고 흐리게'
 test('표시를 바꾸면 아래에 짧은 알림, 되돌리기를 누르면 원래대로', async ({ page, api }) => {
   const server = markServer({ liked: [HOME_FIRST_TITLE], disliked: [], watched: [] })
   await api(server.overrides)
+  await skipLongPressHint(page)
   await page.goto(`/title/${HOME_FIRST_TITLE}`)
   const group = page.getByRole('group', { name: '내 표시' })
   const toast = page.getByRole('status').locator('.toast')
@@ -113,6 +118,7 @@ test('저장에 실패하면 알림으로 알려 주고 화면은 되돌린다',
     }
     return undefined
   } })
+  await skipLongPressHint(page)
   await page.goto(`/title/${HOME_FIRST_TITLE}`)
   const group = page.getByRole('group', { name: '내 표시' })
   await group.getByRole('button', { name: '좋아요' }).click()
@@ -120,12 +126,13 @@ test('저장에 실패하면 알림으로 알려 주고 화면은 되돌린다',
   await expect(group.getByRole('button', { name: '좋아요' })).toHaveAttribute('aria-pressed', 'false')
 })
 
-/** 터치로 길게 누르기 (뗀 뒤 따라오는 클릭까지) */
+/** 터치로 길게 누르기 (뗀 뒤 따라오는 클릭까지). 시트가 뜰 때까지 누르고 있다가 뗀다 —
+ *  600ms만 기다리고 떼면 CPU가 바쁠 때 화면의 450ms 타이머보다 떼기가 먼저 처리돼 상세로 넘어갔다 (OTT-3) */
 async function longPress(card: import('@playwright/test').Locator) {
   const b = (await card.boundingBox())!
   const at = { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: b.x + b.width / 2, clientY: b.y + b.height / 3 }
   await card.dispatchEvent('pointerdown', at)
-  await card.page().waitForTimeout(600)
+  await expect(card.page().getByRole('dialog')).toBeVisible()
   await card.dispatchEvent('pointerup', at)
   await card.dispatchEvent('click')
 }
@@ -165,8 +172,13 @@ test('휴대폰: 길게 누르다 움직이면(줄 넘기기) 시트가 뜨지 �
   const card = page.locator('.row-track .row-card').first()
   const b = (await card.boundingBox())!
   const at = { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: b.x + 20, clientY: b.y + 40 }
-  await card.dispatchEvent('pointerdown', at)
-  await card.dispatchEvent('pointermove', { ...at, clientX: at.clientX - 40 })
+  // 누르기와 움직이기를 한 번에 보낸다 (따로 보내면 CPU가 바쁠 때 그 사이에 450ms 타이머가 먼저 돌아 시트가 떴다, OTT-3)
+  await card.evaluate((el, at) => {
+    const fire = (type: string, clientX: number) =>
+      el.dispatchEvent(new PointerEvent(type, { ...at, clientX, bubbles: true, cancelable: true, composed: true }))
+    fire('pointerdown', at.clientX)
+    fire('pointermove', at.clientX - 40)
+  }, at)
   await page.waitForTimeout(600)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
