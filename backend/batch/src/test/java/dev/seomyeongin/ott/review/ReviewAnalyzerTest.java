@@ -29,7 +29,7 @@ class ReviewAnalyzerTest {
     final ClaudeLlm claude = mock(ClaudeLlm.class);
 
     static OttProperties props(Escalation escalation, int maxChars) {
-        return new OttProperties(false, null, null, new OttProperties.Imdb(false, null, null, Path.of(".")), null,
+        return new OttProperties(false, null, null, new OttProperties.Imdb(false, null, null, Path.of("."), null), null,
                 new OttProperties.Llm("http://localhost:11434", Duration.ofMinutes(1), "", "gemma4:26b",
                         escalation == Escalation.CLAUDE ? "claude-haiku-5-5" : "qwen3.8:27b", escalation, 0.7, SummaryProvider.AUTO, "claude-sonnet-5-5", "gemma4:31b"),
                 new OttProperties.Review(20, 100, maxChars, 5, 10, 200));
