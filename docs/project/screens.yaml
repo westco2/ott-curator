@@ -1,0 +1,106 @@
+# 근거: frontend/src/App.tsx(라우트) · frontend/src/pages/*.tsx · frontend/src/components/*.tsx · docs/screenshots/
+# 모든 화면 공통 틀: 상단 메뉴(홈 · 둘러보기 · 추천받기) · 검색 · 사용자 메뉴, 휴대폰은 아래 탭, 꼬리말 출처 표기
+screens:
+  - name: 홈
+    route: /
+    purpose: 대표 작품과 매일 바뀌는 가로 줄(TOP 10 · 계절 · 주제 · 개인 줄)로 오늘 볼 작품을 고른다
+    image: docs/screenshots/home.png
+    elements:
+      - {name: 대표 작품, does: "큰 배경 위 제목 · 한줄평 · OTT. 8초마다 넘어가고 화살표 · 밀기로도 넘김"}
+      - {name: 개인 줄, does: "보고 싶어요 · 나를 위한 추천 · ‘○○’ 좋아하셨다면 · 다시 볼까요?"}
+      - {name: 가로 줄, does: "넷플릭스 TOP 10(한국 · 미국) · 계절 · 주제 줄. 화살표 · 끌기로 넘기고 PC는 카드에 마우스를 올리면 평점"}
+      - {name: 이어 불러오기, does: "6줄씩, 아래에 가까워지면 다음 줄을 불러옴 (더 보기 단추도)"}
+    states: ["로딩 (줄 뼈대)", "오류 안내", "작품 없음 안내", "로그인 안 함 → 로그인 안내 줄", "좋아요 3편 미만 → 좋아하는 작품 고르기 카드", "끝 안내"]
+  - name: 둘러보기
+    route: /browse
+    purpose: 종류 · OTT · 장르 필터와 정렬로 작품 전체를 훑는다 (필터는 주소에 남음)
+    image: docs/screenshots/browse.png
+    elements:
+      - {name: 종류 탭, does: "전체 · 영화 · 드라마"}
+      - {name: 정렬, does: "인기순 · 평점순 · 최신순"}
+      - {name: OTT 고르기, does: "OTT 로고를 눌러 하나만 보기"}
+      - {name: 장르 칩, does: "장르 하나 고르기, 필터 초기화 단추"}
+      - {name: 작품 격자, does: "총 편수와 카드, 더 보기로 다음 쪽"}
+    states: ["필터 바꾸는 중 (이전 목록 흐리게)", "더 불러오는 중", "오류 안내"]
+  - name: 검색 결과
+    route: /search
+    purpose: 제목(띄어쓰기 · 원제 · 초성)과 뜻(임베딩)으로 찾은 작품을 함께 보여 준다
+    elements:
+      - {name: 상단 검색창, does: "돋보기 또는 / 키로 열고 자동완성 8개, Enter로 이 화면"}
+      - {name: 제목으로 찾은 작품, does: "제목 · 원제 · 초성 일치 (60편까지)"}
+      - {name: 뜻으로 찾은 작품, does: "줄거리 · 분위기 · 출연진이 가까운 순. 문장 검색이면 이쪽을 먼저"}
+      - {name: 구독 중인 OTT만, does: "구독 OTT를 고른 사람에게만 보이는 체크"}
+    states: ["제목 결과 없음 안내", "제목 검색 오류", "뜻으로 찾는 중 (뼈대)", "뜻 검색 오류 (Ollama 확인)", "임베딩 없음 안내"]
+  - name: 추천받기
+    route: /recommend
+    purpose: 채팅으로 조건을 말하면 내 좋아요 · 구독 OTT를 반영해 작품을 골라 준다
+    elements:
+      - {name: 예시 문장, does: "빈 대화에서 눌러 바로 묻기"}
+      - {name: 대화, does: "찾은 조건 · 답 · 추천 카드와 이유 (이 탭에만 저장)"}
+      - {name: 입력창, does: "500자까지, 새 대화 단추로 비우기"}
+      - {name: 내 취향, does: "최근 좋아요 8편 · 관심 없음 5편 요약, 모두 보기는 내 목록"}
+    states: ["로그인 필요", "빈 대화 (예시 문장)", "고르는 중 (20~30초)", "오류 + 다시 시도"]
+  - name: 내 목록
+    route: /my
+    purpose: 구독 OTT를 고르고 좋아요 · 봤어요 · 관심 없음 표시한 작품을 본다
+    elements:
+      - {name: 구독 중인 OTT, does: "고르면 추천 · 뜻으로 찾기가 그 OTT 작품만"}
+      - {name: 목록 탭, does: "좋아요 · 봤어요 · 관심 없음, 탭마다 개수"}
+      - {name: 작품 격자, does: 고른 탭의 작품 카드}
+      - {name: 계정 관리, does: 계정 화면으로 가는 줄}
+    states: ["로그인 필요", "오류 안내", "탭이 비었을 때 안내", "구독 저장 실패", "체험 계정 안내"]
+  - name: 계정 관리
+    route: /account
+    purpose: 내 정보 확인 · 비밀번호 바꾸기 · 로그아웃
+    elements:
+      - {name: 내 정보, does: "이름 동그라미 · 이름 · 아이디"}
+      - {name: 내 목록 링크, does: "내 목록 · 구독 OTT로"}
+      - {name: 비밀번호 바꾸기, does: "현재 · 새 비밀번호(8자 이상)"}
+      - {name: 로그아웃, does: 로그아웃 뒤 홈으로}
+    states: ["로그인 필요", "체험 계정 (비밀번호 바꾸기 대신 안내)", "비밀번호 바꿈", "오류 안내"]
+  - name: 로그인
+    route: /login
+    purpose: 가족 계정으로 로그인하거나 체험 계정으로 둘러본다
+    elements:
+      - {name: 아이디 · 비밀번호, does: 로그인 폼}
+      - {name: 로그인 상태 유지, does: "90일, 기본 켜짐"}
+      - {name: 체험 계정 단추, does: "비밀번호 없이 들어가기 (서버에서 켰을 때만)"}
+      - {name: 가입 링크, does: "초대 코드로 가입하기 (가입이 열려 있을 때만)"}
+    states: ["로그인 중", "오류 안내"]
+  - name: 가족 가입
+    route: /signup
+    purpose: 초대 코드로 가족 계정을 만들고 바로 로그인한다
+    elements:
+      - {name: 초대 코드, does: 있어야 가입할 수 있음}
+      - {name: "아이디 · 이름 · 비밀번호", does: "아이디는 영어 · 숫자 · _ 3~20자, 비밀번호 8자 이상"}
+      - {name: 가입하고 시작하기, does: 가입 뒤 바로 로그인}
+      - {name: 로그인 링크, does: 이미 계정이 있을 때}
+    states: ["가입 중", "오류 안내"]
+  - name: 작품 상세
+    route: /title/:id
+    purpose: 한 작품의 정보 · 평점 · 볼 수 있는 곳 · 리뷰 여론 · 출연진을 보고 표시한다
+    image: docs/screenshots/detail.png
+    elements:
+      - {name: 작품 머리, does: "포스터 · 제목 · 장르 · AI 한줄평, 좋아요 · 봤어요 · 관심 없음 단추"}
+      - {name: "평점 · 볼 수 있는 곳", does: "TMDB · IMDb 평점과 상위 %, OTT별 구독 · 무료 · 광고형 · 대여 · 구매"}
+      - {name: 리뷰 여론, does: "호평 비율 · 측면별 호불호 · 이런 분께 (시즌별 평점 · 수상도 이 본문에)"}
+      - {name: "제작 · 출연", does: "감독 · 출연, 전체 보기 모달, 사람을 누르면 사람 화면"}
+      - {name: 비슷한 작품, does: "4편 이상일 때 가로 줄"}
+    states: ["불러오는 중", "작품을 찾을 수 없음", "OTT에 없음 안내", "전체 출연진 불러오는 중", "전체 출연진 실패 → 일부만"]
+  - name: 사람
+    route: /person/:id
+    purpose: 그 사람의 작품 중 국내 OTT에서 볼 수 있는 것만 인기순으로 본다
+    image: docs/screenshots/person.png
+    elements:
+      - {name: 머리, does: "사진 · 이름 · 알려진 분야"}
+      - {name: 작품 수, does: "OTT에서 볼 수 있는 편수 · 전체 편수"}
+      - {name: 작품 카드, does: "카드 아래에 배역 또는 맡은 일"}
+    states: ["불러오는 중", "찾을 수 없는 사람", "오류 안내", "OTT 작품 없음 안내"]
+  - name: 없는 페이지
+    route: "*"
+    purpose: 정해지지 않은 주소에 안내 한 줄을 보여 준다
+    elements:
+      - {name: 안내 글, does: "없는 페이지입니다."}
+      - {name: 상단 메뉴 · 검색, does: 공통 틀이라 그대로 보여 다른 화면으로 갈 수 있음}
+      - {name: 아래 탭, does: "휴대폰에서 홈 · 둘러보기 · 추천받기 · 내 목록"}
+    states: []

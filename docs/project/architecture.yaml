@@ -1,0 +1,36 @@
+# 근거: README.md(아키텍처 · 상시 운영) · backend/settings.gradle.kts · backend/*/build.gradle.kts · ott-common.yml · api/batch application.yml · frontend/vite.config.ts · scripts/macos/
+summary: 맥미니 한 대에서 늘 켜진 웹 서버와 새벽 · 요청 때만 켜지는 작업 서버가 PostgreSQL 하나를 같이 쓰고, 두 서버는 DB로만 연락한다.
+parts:
+  - {name: 화면, role: "React 웹 앱(PWA). 홈 · 둘러보기 · 검색 · 상세 · 추천받기 · 내 목록 · 로그인", tech: "React · TypeScript · Vite · TanStack Query · React Router", path: frontend/}
+  - {name: 웹 서버, role: "늘 켜짐. 화면 빌드 제공 · 작품 API · 로그인 · 사용자 표시 · 추천 · 관리 API(잡은 요청만)", tech: "Spring Boot webmvc · Security, api.jar, 127.0.0.1:8097", path: backend/api/}
+  - {name: 작업 서버, role: "필요할 때만 켜짐. 수집 · 정리 · 리뷰 분석 · 한줄평 · 태깅 · 임베딩 · 새벽 파이프라인, 할 일이 없으면 꺼짐", tech: "Spring Boot · Spring Batch, batch.jar (포트 없음)", path: backend/batch/}
+  - {name: 공통 모듈, role: "두 서버가 같이 쓰는 엔티티 · 설정 · TMDB/LLM/임베딩 클라이언트 · 잡 요청 큐 · DB 마이그레이션", tech: "Java 라이브러리 (Gradle :core)", path: backend/core/}
+  - {name: DB, role: "작품 · 평점 · 리뷰 분석 · 태그 · 임베딩 · 사용자 데이터 · 잡 요청 큐", tech: "PostgreSQL 17 · pgvector · pg_trgm (Docker, 개발 포트 5435)", path: backend/core/src/main/resources/db/migration/}
+  - {name: Ollama, role: "로컬 LLM과 임베딩 (비용 없음)", tech: "gemma4:26b · qwen3.8:27b · bge-m3, 기본 localhost:11434", path: backend/core/src/main/resources/ott-common.yml}
+  - {name: 외부 데이터, role: "작품 · OTT · 리뷰 · 출연진 · 평점 · 순위 · 수상 원본", tech: "TMDB API · IMDb 데이터셋 · 넷플릭스 TOP 10 TSV · 위키데이터 SPARQL", path: "backend/*/src/main/java/dev/seomyeongin/ott/source/"}
+  - {name: Claude API, role: "작품 한줄평 · 리뷰 재판정 (선택, 키가 없으면 로컬 모델)", tech: anthropic-java 3.3.0, path: backend/batch/src/main/java/dev/seomyeongin/ott/review/ClaudeLlm.java}
+  - {name: 알림, role: "새벽 파이프라인 결과 · 실패 알림 (둘 다 비면 로그만)", tech: "텔레그램 봇 · ntfy 주소(OTT_NOTIFY_URL)", path: backend/batch/src/main/java/dev/seomyeongin/ott/ops/Notifier.java}
+  - {name: 상시 운영, role: "빌드 · 설치 · launchd 등록, 서버를 띄울 때 .env 읽기", tech: "launchd · Tailscale serve · zsh 스크립트", path: scripts/macos/}
+links:
+  - {from: 화면, to: 웹 서버, via: "/api HTTP, 쿠키 세션 + X-XSRF-TOKEN 헤더 (개발은 Vite 프록시 5175 → 8097)"}
+  - {from: 웹 서버, to: 공통 모듈, via: "Gradle 의존 project(:core)"}
+  - {from: 작업 서버, to: 공통 모듈, via: "Gradle 의존 project(:core)"}
+  - {from: 웹 서버, to: DB, via: "JPA · JdbcClient, BATCH_* 실행 기록 읽기"}
+  - {from: 작업 서버, to: DB, via: "수집 · 분석 결과 적재, Spring Batch 잡 저장소"}
+  - {from: 웹 서버, to: 작업 서버, via: "DB 잡 요청 큐(job_request)에 넣고 launchctl kickstart로 깨움"}
+  - {from: 작업 서버, to: 웹 서버, via: "Postgres NOTIFY home_changed, 웹 서버가 LISTEN하다 홈 캐시를 비움"}
+  - {from: 웹 서버, to: Ollama, via: "채팅 추천 · 뜻으로 찾기(검색어 임베딩)"}
+  - {from: 웹 서버, to: 외부 데이터, via: "TMDB 전체 출연진 · 사람별 작품 (열 때만, 12시간 기억)"}
+  - {from: 작업 서버, to: 외부 데이터, via: "수집 잡 (새벽 파이프라인 · 정해진 시각)"}
+  - {from: 작업 서버, to: Ollama, via: "리뷰 분류 · 재판정 · 태깅 · 임베딩, 키가 없을 때 한줄평"}
+  - {from: 작업 서버, to: Claude API, via: "한줄평 · 재판정 (설정했을 때만)"}
+  - {from: 작업 서버, to: 알림, via: "HTTP POST (파이프라인 결과)"}
+  - {from: 상시 운영, to: 웹 서버, via: "launchd 항상 켜짐, tailscale serve로 바깥 HTTPS"}
+  - {from: 상시 운영, to: 작업 서버, via: "launchd: 04:00 · 로그인할 때 · 잡 요청이 오면 켬"}
+notes: |
+  - 두 서버는 서로 직접 부르지 않는다. 잡 요청은 DB 큐, 홈 갱신은 NOTIFY. 잡 실행은 advisory lock으로 한 서버만.
+  - 웹 서버 jar에는 배치 코드(Spring Batch · Claude SDK · 수집기)가, 작업 서버 jar에는 Tomcat · Security가 없다.
+  - DB 마이그레이션은 추가만 한다(웹 서버만 새로 배포하면 작업 서버는 옛 코드로 돈다). 컬럼 삭제 · 이름 변경은 배치가 쉴 때.
+  - 비밀값은 `.env`(git 제외)에만 두고 `scripts/macos/run.sh` · `run-worker.sh`가 서버를 띄울 때 읽는다.
+  - 관리 API(`/api/admin/**`)는 관리자 HTTP Basic, 가족 계정은 403.
+  - DB의 Spring Batch 표준 테이블(BATCH_*, V16)은 프레임워크 테이블이라 테이블 문서에 칸을 적지 않는다.
