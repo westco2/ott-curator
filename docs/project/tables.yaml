@@ -171,3 +171,182 @@ tables:
       - {name: review_wilson, type: "numeric(5, 4)", desc: 리뷰 긍정 비율 Wilson 하한}
       - {name: quality_score, type: "numeric(5, 4)", desc: 통합 품질점수}
       - {name: computed_at, type: timestamptz, required: true}
+  - name: title_season
+    desc: "드라마 시즌별 평점 (TMDB 시즌 평균 · IMDb 에피소드 평점의 시즌 평균)"
+    columns:
+      - {name: title_id, type: bigint, required: true, key: pk, ref: title.id}
+      - {name: season_number, type: integer, required: true, key: pk, desc: 0이면 스페셜}
+      - {name: name, type: text}
+      - {name: air_date, type: date}
+      - {name: episode_count, type: integer}
+      - {name: tmdb_score, type: "numeric(4, 2)", desc: "투표가 없으면 null"}
+      - {name: tmdb_updated_at, type: timestamptz}
+      - {name: imdb_score, type: "numeric(4, 2)", desc: 평점 있는 에피소드들의 단순 평균}
+      - {name: imdb_votes, type: integer, desc: 그 에피소드들의 투표 수 합}
+      - {name: imdb_rated_episodes, type: integer}
+      - {name: imdb_updated_at, type: timestamptz}
+  - name: imdb_episode
+    desc: "IMDb 에피소드 → 시리즈 · 시즌 (우리 드라마 것만). IMDb 잡이 매번 다시 채운다"
+    columns:
+      - {name: tconst, type: varchar(12), required: true, key: pk}
+      - {name: parent_tconst, type: varchar(12), required: true, desc: 시리즈의 IMDb ID}
+      - {name: season_number, type: integer, required: true}
+      - {name: episode_number, type: integer}
+      - {name: rating, type: "numeric(3, 1)"}
+      - {name: votes, type: integer}
+  - name: review_analysis
+    desc: "리뷰 단위 분석. content_hash · prompt_version이 바뀌면 다시 분석한다"
+    columns:
+      - {name: review_id, type: bigint, required: true, key: pk, ref: review_raw.id}
+      - {name: content_hash, type: char(64), required: true}
+      - {name: sentiment, type: varchar(8), required: true, desc: "POSITIVE · NEGATIVE · MIXED · NONE(평가가 없는 글, 집계 · 한줄평에서 뺀다)"}
+      - {name: score, type: real, required: true, desc: "-1 ~ 1"}
+      - {name: confidence, type: real, required: true, desc: "0 ~ 1"}
+      - {name: ambiguity_reason, type: varchar(10), desc: "SARCASM · MIXED · TOO_SHORT · CONTEXT"}
+      - {name: aspects, type: jsonb, required: true, desc: "언급된 측면별 점수 (기본 빈 객체)"}
+      - {name: highlights, type: "text[]", required: true, desc: "한국어로 바꿔 쓴 핵심 의견 (원문 인용 아님)"}
+      - {name: spoiler, type: boolean, required: true, desc: 기본 false}
+      - {name: model, type: varchar(40), required: true}
+      - {name: prompt_version, type: integer, required: true}
+      - {name: escalation, type: varchar(8), required: true, desc: "재판정 NONE(기본, 확신 높음) · PENDING(확신 낮은데 Claude를 못 씀) · DONE(Claude가 다시 판정)"}
+      - {name: local_sentiment, type: varchar(8), desc: 재판정 전 로컬 모델 결과}
+      - {name: analyzed_at, type: timestamptz, required: true}
+  - name: title_review_summary
+    desc: "작품 단위 리뷰 집계와 한줄평 (한줄평 칸은 생성 전이면 null)"
+    columns:
+      - {name: title_id, type: bigint, required: true, key: pk, ref: title.id}
+      - {name: review_count, type: integer, required: true}
+      - {name: positive_count, type: integer, required: true}
+      - {name: negative_count, type: integer, required: true}
+      - {name: mixed_count, type: integer, required: true}
+      - {name: positive_ratio, type: "numeric(5, 4)", desc: "(긍정 + 혼합/2) / 전체"}
+      - {name: wilson, type: "numeric(5, 4)", desc: "긍정 비율 Wilson 하한 (95%)"}
+      - {name: aspects, type: jsonb, required: true, desc: "측면별 pos · neg · neu 수"}
+      - {name: languages, type: jsonb, required: true, desc: 언어별 리뷰 수}
+      - {name: stats_updated_at, type: timestamptz, required: true}
+      - {name: one_liner, type: text}
+      - {name: pros, type: "text[]"}
+      - {name: cons, type: "text[]"}
+      - {name: recommend_for, type: text}
+      - {name: not_for, type: text}
+      - {name: consensus, type: text}
+      - {name: insufficient_reviews, type: boolean, desc: "리뷰가 적어 줄거리 · 태그 위주로 만든 경우"}
+      - {name: summary_model, type: varchar(40)}
+      - {name: summary_input_hash, type: char(64)}
+      - {name: summary_review_count, type: integer}
+      - {name: summary_generated_at, type: timestamptz}
+  - name: netflix_top10
+    desc: "넷플릭스 공식 주간 TOP 10 (나라별)"
+    columns:
+      - {name: week, type: date, required: true, key: pk, desc: "집계 주의 마지막 날 (일요일)"}
+      - {name: category, type: text, required: true, key: pk, desc: "FILMS · TV"}
+      - {name: rank, type: int, required: true, key: pk, desc: "1~10"}
+      - {name: show_title, type: text, required: true}
+      - {name: season_title, type: text}
+      - {name: weeks_in_top10, type: int}
+      - {name: country, type: char(2), required: true, key: pk, desc: "나라 코드 (기본 KR)"}
+  - name: netflix_title_map
+    desc: "넷플릭스 영어 제목 → TMDB 작품. 한 번 찾으면 다시 검색하지 않는다 (title_id는 매번 tmdb_id로 다시 맞춤)"
+    columns:
+      - {name: category, type: text, required: true, key: pk}
+      - {name: show_title, type: text, required: true, key: pk}
+      - {name: tmdb_id, type: int}
+      - {name: title_id, type: bigint, key: fk, ref: title.id, desc: "작품이 지워지면 null"}
+      - {name: searched_at, type: timestamptz, required: true}
+      - {name: manual, type: boolean, required: true, desc: "관리자가 직접 정한 연결, 자동 매칭이 덮어쓰지 않는다 (기본 false)"}
+      - {name: miss_reason, type: text, desc: "못 찾은 이유 NOT_IN_CATALOG · NOT_ON_TMDB"}
+  - name: title_award
+    desc: "수상 · 후보 기록 (위키데이터)"
+    columns:
+      - {name: title_id, type: bigint, required: true, key: pk, ref: title.id}
+      - {name: award_qid, type: text, required: true, key: pk, desc: "위키데이터 상 항목 (예 Q102427 아카데미 작품상)"}
+      - {name: result, type: text, required: true, key: pk, desc: "WON · NOMINATED"}
+      - {name: year, type: int, required: true, key: pk, desc: "없으면 0"}
+      - {name: name_en, type: text}
+      - {name: name_ko, type: text}
+      - {name: ceremony, type: text, desc: "주요 시상식 이름, 그 밖의 시상식은 null"}
+  - name: user_reaction
+    desc: "사용자별 작품 표시. 보고 싶어요는 좋아요로 합쳤다 (좋아요 + 봤어요 조합으로 보여 준다)"
+    columns:
+      - {name: title_id, type: bigint, required: true, key: pk, ref: title.id}
+      - {name: reaction, type: text, required: true, desc: "LIKE · DISLIKE(관심 없음, 추천에서 뺀다)"}
+      - {name: created_at, type: timestamptz, required: true}
+      - {name: user_id, type: bigint, required: true, key: pk, ref: app_user.id}
+  - name: user_subscription
+    desc: 사용자가 구독 중인 OTT. 비어 있으면 모든 OTT를 대상으로 한다
+    columns:
+      - {name: provider_id, type: integer, required: true, key: pk, ref: provider.id}
+      - {name: created_at, type: timestamptz, required: true}
+      - {name: user_id, type: bigint, required: true, key: pk, ref: app_user.id}
+  - name: user_watched
+    desc: 사용자가 본 작품
+    columns:
+      - {name: title_id, type: bigint, required: true, key: pk, ref: title.id}
+      - {name: watched_at, type: timestamptz, required: true}
+      - {name: user_id, type: bigint, required: true, key: pk, ref: app_user.id}
+  - name: title_embedding
+    desc: "작품 임베딩 (로컬 Ollama bge-m3, 길이 1로 정규화). 근사 색인 없이 전체 비교"
+    columns:
+      - {name: title_id, type: bigint, required: true, key: pk, ref: title.id}
+      - {name: model, type: text, required: true}
+      - {name: input_hash, type: text, required: true}
+      - {name: embedding, type: vector(1024), required: true}
+      - {name: updated_at, type: timestamptz, required: true}
+  - name: app_user
+    desc: "가족 계정. id 1은 주인 계정이고 아이디 · 비밀번호는 서버가 뜰 때 정한다"
+    columns:
+      - {name: id, type: bigserial, required: true, key: pk}
+      - {name: username, type: text, required: true, key: uk, desc: "소문자 · 숫자 · _"}
+      - {name: display_name, type: text, required: true}
+      - {name: password_hash, type: text, desc: "null이면 아직 로그인할 수 없다"}
+      - {name: created_at, type: timestamptz, required: true}
+  - name: persistent_logins
+    desc: "로그인 상태 유지 토큰 (Spring Security JdbcTokenRepositoryImpl 형식)"
+    columns:
+      - {name: username, type: varchar(64), required: true}
+      - {name: series, type: varchar(64), required: true, key: pk}
+      - {name: token, type: varchar(64), required: true}
+      - {name: last_used, type: timestamp, required: true}
+  - name: discover_seen
+    desc: "매일 받는 OTT별 작품 목록(discover)에서 본 (작품, OTT). 저장된 OTT 정보와 달라 보이면 그날 상세를 다시 받는다"
+    columns:
+      - {name: title_id, type: bigint, required: true, key: pk, ref: title.id}
+      - {name: provider_id, type: int, required: true, key: pk, desc: "provider 외래 키 제약 없음"}
+      - {name: seen_at, type: timestamptz, required: true}
+  - name: discover_run
+    desc: OTT × 종류별 목록 수집 기록
+    columns:
+      - {name: provider_id, type: int, required: true, key: pk, desc: "provider 외래 키 제약 없음"}
+      - {name: type, type: text, required: true, key: pk}
+      - {name: started_at, type: timestamptz, required: true}
+      - {name: finished_at, type: timestamptz}
+      - {name: complete, type: boolean, required: true, desc: "TMDB 페이지 한도(1만 건)에 걸리지 않고 끝까지 받았는지 (기본 false)"}
+  - name: job_request
+    desc: "관리 화면 · API의 잡 실행 요청. 웹 서버가 넣고 작업 서버가 꺼내 실행한다"
+    columns:
+      - {name: id, type: bigserial, required: true, key: pk}
+      - {name: job_name, type: varchar(100), required: true, desc: "잡 이름 또는 pipeline (오늘 파이프라인 다시)"}
+      - {name: max_items, type: bigint, desc: 잡의 limit 파라미터}
+      - {name: restart_execution_id, type: bigint, desc: 있으면 그 실행을 이어서}
+      - {name: requested_at, type: timestamptz, required: true}
+      - {name: picked_at, type: timestamptz, desc: "null이면 아직 꺼내지 않은 요청"}
+      - {name: finished_at, type: timestamptz}
+      - {name: execution_id, type: bigint}
+      - {name: status, type: varchar(20)}
+      - {name: error, type: text}
+  - name: pipeline_run
+    desc: "새벽 파이프라인 하루 한 번 기록. 놓친 날은 따라잡고, 중간에 꺼졌으면 끝낸 잡은 건너뛰고 이어서"
+    columns:
+      - {name: day, type: date, required: true, key: pk}
+      - {name: started_at, type: timestamptz, required: true}
+      - {name: finished_at, type: timestamptz}
+      - {name: done, type: "text[]", required: true, desc: "끝낸 잡 (기본 빈 배열)"}
+      - {name: failed, type: "text[]", required: true, desc: "실패한 잡 (기본 빈 배열)"}
+  - name: title_tag_run
+    desc: "LLM 태깅 기록. 같은 입력이면 다시 묻지 않는다 (태그 자체는 title_tag의 source LLM)"
+    columns:
+      - {name: title_id, type: bigint, required: true, key: pk, ref: title.id}
+      - {name: model, type: text, required: true}
+      - {name: input_hash, type: text, required: true}
+      - {name: tag_count, type: integer, required: true}
+      - {name: tagged_at, type: timestamptz, required: true}
