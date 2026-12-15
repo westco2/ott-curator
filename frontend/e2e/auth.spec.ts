@@ -1,6 +1,6 @@
 import { expect, HOME_FIRST_TITLE, LOGGED_IN, ME, test } from './fixtures'
 
-test('로그인 안 하고 좋아요를 누르면 로그인 화면으로, 로그인하면 원래 화면으로', async ({ page, api }) => {
+test('로그인 안 하고 좋아요를 누르면 로그인 화면으로, 로그인하면 원래 화면으로', async ({ page, api, baseURL }) => {
   let loggedIn = false
   let sentToken: string | undefined
   await api({
@@ -16,7 +16,7 @@ test('로그인 안 하고 좋아요를 누르면 로그인 화면으로, 로그
       return ME
     },
   })
-  await page.context().addCookies([{ name: 'XSRF-TOKEN', value: 'tok123', url: 'http://localhost:5176' }])
+  await page.context().addCookies([{ name: 'XSRF-TOKEN', value: 'tok123', url: baseURL }])
 
   await page.goto(`/title/${HOME_FIRST_TITLE}`)
   await page.getByRole('button', { name: '좋아요' }).first().click()
