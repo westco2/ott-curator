@@ -19,6 +19,7 @@ public record TitleDetail(
         String imdbId,
         String titleKo,
         String originalTitle,
+        String titleEn,
         String originalLanguage,
         String overview,
         LocalDate releaseDate,
@@ -56,7 +57,7 @@ public record TitleDetail(
     }
 
     public static TitleDetail notFound(long titleId, TitleType type, int tmdbId) {
-        return new TitleDetail(titleId, type, tmdbId, true, null, null, null, null, null, null, null, null, null,
+        return new TitleDetail(titleId, type, tmdbId, true, null, null, null, null, null, null, null, null, null, null,
                 null, null, List.of(), null, null, null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 }

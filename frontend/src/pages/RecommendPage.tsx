@@ -77,7 +77,7 @@ function ChatRecommend({ storeKey }: { storeKey: string }) {
             </button>
           )}
         </header>
-        <p className="muted small">우리 DB에 있는 작품 안에서만 골라 드려요. 좋아요/관심 없음 표시가 많을수록 취향에 맞춰집니다.</p>
+        <p className="muted small">우리 DB에 있는 작품에서, 봤어요로 표시한 것은 빼고 골라 드려요. 좋아요/관심 없음 표시가 많을수록 취향에 맞춰집니다.</p>
 
         <div className="chat-log" aria-live="polite">
           {turns.length === 0 && (

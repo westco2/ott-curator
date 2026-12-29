@@ -113,7 +113,7 @@ public class RecommendService {
 
     /**
      * 후보 점수 = 장르 2 + 태그 3 + 줄거리 낱말 2 + 비슷한 작품과 겹침 1.5 + ❤️ 작품과 겹치는 태그 0.5(최대 4) + 품질점수 4.
-     * OTT를 말하지 않았으면 구독 OTT 안에서. 이미 ❤️/🚫 표시했거나 방금 보여준 작품, 표가 너무 적은 작품은 뺀다.
+     * OTT를 말하지 않았으면 구독 OTT 안에서. 이미 ❤️/🚫 · 봤어요를 표시했거나 방금 보여준 작품, 표가 너무 적은 작품은 뺀다.
      * 장르를 말했으면 그 장르가 하나는 있어야 하고, 무엇이든 조건을 말했으면 하나는 맞아야 한다.
      */
     List<Long> candidates(RecommendCriteria c, List<Long> shownIds, long userId) {
@@ -122,13 +122,14 @@ public class RecommendService {
         List<String> where = new ArrayList<>(List.of(
                 "t.detail_fetched_at is not null", "t.poster_path is not null",
                 "not exists (select 1 from user_reaction ur where ur.title_id = t.id and ur.user_id = :user)",
+                "not exists (select 1 from user_watched uw where uw.title_id = t.id and uw.user_id = :user)",
                 "exists (select 1 from rating_raw r where r.title_id = t.id and r.vote_count >= 30)"));
         if (!"ANY".equals(c.type())) {
             where.add("t.type = :type");
             p.put("type", c.type());
         }
         if (!c.providers().isEmpty()) {
-            where.add("exists (select 1 from title_provider tp where tp.title_id = t.id and tp.provider_id in (:providers))");
+            where.add("exists (select 1 from title_ott tp where tp.title_id = t.id and tp.provider_id in (:providers))");
             p.put("providers", c.providers());
         } else {
             where.add(subscriptions.sqlFilter("t", userId));   // OTT를 말하지 않았으면 내 구독 OTT 안에서 (구독 설정이 없으면 전체)

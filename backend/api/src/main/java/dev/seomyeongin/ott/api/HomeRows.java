@@ -477,7 +477,7 @@ public class HomeRows {
     }
 
     private static String provider(int id) {
-        return "exists (select 1 from title_provider tp where tp.title_id = t.id and tp.provider_id = " + id + ")";
+        return "exists (select 1 from title_ott tp where tp.title_id = t.id and tp.provider_id = " + id + ")";
     }
 
     private static String tag(String code) {

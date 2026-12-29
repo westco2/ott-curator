@@ -38,7 +38,9 @@ class CatalogQueriesIntegrationTest {
         jdbc.execute("truncate title, provider, person, netflix_top10, netflix_title_map, title_award cascade");
         squidGame = title("TV", 1, "오징어 게임", "오징어 게임", "2021-09-17", 100);
         title("TV", 2, "오징어 게임: 더 챌린지", "Squid Game: The Challenge", "2023-11-22", 50);
-        title("MOVIE", 3, "기생충", "Parasite", "2019-05-30", 80);
+        long parasite = title("MOVIE", 3, "기생충", "기생충", "2019-05-30", 80);   // 한국 작품은 원제도 한글이다
+        jdbc.update("update title set title_en = 'Parasite', norm_en = 'parasite' where id = ?", parasite);
+        jdbc.update("update title set title_en = 'Squid Game', norm_en = 'squidgame' where id = ?", squidGame);
         jdbc.update("insert into provider (id, name, logo_path, display_priority, enabled) values (8, 'Netflix', '/n.jpg', 1, true)");
         for (int i = 0; i < 6; i++) {
             long id = title("MOVIE", 100 + i, "새 영화 " + i, "New " + i,
@@ -54,12 +56,31 @@ class CatalogQueriesIntegrationTest {
     }
 
     @Test
-    void 띄어쓰기_원제_초성으로_찾고_정확히_같은_제목이_먼저() {
+    void 띄어쓰기_원제_영어_제목_초성으로_찾고_정확히_같은_제목이_먼저() {
         assertThat(names(titles.searchByTitle("오징어게임", 10))).containsExactly("오징어 게임", "오징어 게임: 더 챌린지");
-        assertThat(names(titles.searchByTitle("parasite", 10))).containsExactly("기생충");
+        assertThat(names(titles.searchByTitle("Parasite", 10))).containsExactly("기생충");
+        assertThat(names(titles.searchByTitle("squid game", 10))).containsExactly("오징어 게임", "오징어 게임: 더 챌린지");
+        assertThat(titles.searchByTitle("squid game", 1).getFirst().titleEn()).isEqualTo("Squid Game");   // 검색 화면이 차례를 정하는 데 쓴다
+        assertThat(names(titles.searchByTitle("parasit", 10))).containsExactly("기생충");
+        assertThat(names(titles.searchByTitle("New 3", 10))).first().isEqualTo("새 영화 3");
         assertThat(names(titles.searchByTitle("ㄱㅅㅊ", 10))).containsExactly("기생충");
         assertThat(names(titles.searchByTitle("ㅇㅈㅇ", 10))).hasSize(2);
         assertThat(titles.searchByTitle("!!!", 10)).isEmpty();
+    }
+
+    @Test
+    void 따로_돈을_내는_대여와_구매는_OTT_로고와_필터에서_뺀다() {
+        jdbc.update("insert into provider (id, name, logo_path, display_priority, enabled) values (356, 'wavve', '/w.jpg', 2, true)");
+        jdbc.update("""
+                insert into title_provider (title_id, provider_id, monetization)
+                select id, 356, m from title, unnest(array['RENT', 'BUY']) m where tmdb_id in (1, 3)
+                """);
+        jdbc.update("insert into title_provider (title_id, provider_id, monetization) select id, 356, 'FLATRATE' from title where tmdb_id = 2");
+
+        assertThat(names(titles.search(null, 356, null, TitleQueryRepository.Sort.POPULAR, 0, 10).items()))
+                .containsExactly("오징어 게임: 더 챌린지");
+        assertThat(titles.searchByTitle("기생충", 1).getFirst().providerIds()).isEmpty();
+        assertThat(titles.searchByTitle("오징어 게임", 1).getFirst().providerIds()).containsExactly(8);   // 넷플릭스는 구독으로
     }
 
     @Test

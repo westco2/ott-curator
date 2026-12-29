@@ -35,7 +35,7 @@ import tools.jackson.databind.JsonNode;
 public class TmdbClient {
 
     private static final Logger log = LoggerFactory.getLogger(TmdbClient.class);
-    private static final String DETAIL_APPEND = "external_ids,keywords,watch/providers";
+    private static final String DETAIL_APPEND = "external_ids,keywords,watch/providers,translations";
 
     private final RestClient restClient;
     private final OttProperties.Tmdb props;
@@ -95,7 +95,7 @@ public class TmdbClient {
         return get("/" + type.tmdbPath() + "/" + tmdbId + "/alternative_titles", Map.of(), JsonNode.class);
     }
 
-    /** 작품 상세 · 키워드 · 출연진 · OTT · 리뷰를 한 번에 */
+    /** 작품 상세 · 키워드 · 출연진 · OTT · 나라별 제목을 한 번에 */
     public JsonNode detail(TitleType type, int tmdbId) {
         String credits = type == TitleType.MOVIE ? "credits" : "aggregate_credits";
         return get("/" + type.tmdbPath() + "/" + tmdbId, Map.of(

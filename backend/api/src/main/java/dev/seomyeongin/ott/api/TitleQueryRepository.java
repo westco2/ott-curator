@@ -10,7 +10,10 @@ import org.springframework.stereotype.Repository;
 
 import dev.seomyeongin.ott.domain.TitleType;
 
-/** 목록 · 검색 · 홈 줄에서 쓰는 카드 조회. 조건과 정렬만 바꿔 같은 카드 SQL을 재사용한다. */
+/**
+ * 목록 · 검색 · 홈 줄에서 쓰는 카드 조회. 조건과 정렬만 바꿔 같은 카드 SQL을 재사용한다.
+ * 카드의 OTT 로고와 OTT 필터는 구독료 안에서 볼 수 있는 곳만(title_ott) 본다. 대여 · 구매는 상세 화면에 따로 보인다.
+ */
 @Repository
 public class TitleQueryRepository {
 
@@ -20,7 +23,8 @@ public class TitleQueryRepository {
         this.jdbc = jdbc;
     }
 
-    public record TitleCard(long id, String type, int tmdbId, String titleKo, String originalTitle,
+    /** titleEn은 화면에 보이지 않고, 검색 화면이 제목이 맞는 작품인지 가리는 데 쓴다 */
+    public record TitleCard(long id, String type, int tmdbId, String titleKo, String originalTitle, String titleEn,
             LocalDate releaseDate, String posterPath, Double tmdbScore, Integer tmdbVotes, Double imdbScore,
             Integer imdbVotes, Double qualityPct, List<String> genres, List<Integer> providerIds) {
     }
@@ -57,7 +61,7 @@ public class TitleQueryRepository {
                 t.detail_fetched_at is not null
                 and (cast(:type as text) is null or t.type = :type)
                 and (cast(:providerId as integer) is null
-                     or exists (select 1 from title_provider tp where tp.title_id = t.id and tp.provider_id = :providerId))
+                     or exists (select 1 from title_ott tp where tp.title_id = t.id and tp.provider_id = :providerId))
                 and (cast(:genre as text) is null
                      or exists (select 1 from title_genre tg where tg.title_id = t.id and tg.genre_code = :genre))
                 """;
@@ -70,7 +74,7 @@ public class TitleQueryRepository {
     }
 
     /**
-     * 제목 검색. 정규화 제목(공백 · 기호 · 대소문자 무시)으로 한글 제목과 원제를 함께 찾고,
+     * 제목 검색. 정규화 제목(공백 · 기호 · 대소문자 무시)으로 한글 제목 · 원제 · 영어 제목을 함께 찾고,
      * 검색어가 초성만으로 되어 있으면("ㅇㅈㅇㄱㅇ") 초성으로 찾는다.
      * 정확히 같은 제목 → 앞부분 일치 → 비슷한 정도 → 인기 순.
      */
@@ -90,12 +94,14 @@ public class TitleQueryRepository {
         return cards("""
                 t.detail_fetched_at is not null
                 and (t.norm_title like '%' || :q || '%' or t.norm_original like '%' || :q || '%'
-                     or (length(:q) >= 3 and (t.norm_title % :q or t.norm_original % :q)))
+                     or t.norm_en like '%' || :q || '%'
+                     or (length(:q) >= 3 and (t.norm_title % :q or t.norm_original % :q or t.norm_en % :q)))
                 """, """
-                (t.norm_title = :q or t.norm_original = :q) desc,
-                (t.norm_title like :q || '%' or t.norm_original like :q || '%') desc,
-                (t.norm_title like '%' || :q || '%' or t.norm_original like '%' || :q || '%') desc,
-                greatest(similarity(t.norm_title, :q), similarity(coalesce(t.norm_original, ''), :q)) desc,
+                (:q in (t.norm_title, t.norm_original, t.norm_en)) is true desc,
+                (t.norm_title like :q || '%' or t.norm_original like :q || '%' or t.norm_en like :q || '%') is true desc,
+                (t.norm_title like '%' || :q || '%' or t.norm_original like '%' || :q || '%'
+                    or t.norm_en like '%' || :q || '%') is true desc,
+                greatest(similarity(t.norm_title, :q), similarity(t.norm_original, :q), similarity(t.norm_en, :q)) desc nulls last,
                 t.tmdb_popularity desc nulls last, t.id
                 """, params, limit, 0);
     }
@@ -107,14 +113,14 @@ public class TitleQueryRepository {
     /** 공통 카드 조회: where · order by는 이 클래스 안에서만 만든다 (사용자 입력은 파라미터로만) */
     public List<TitleCard> cards(String where, String orderBy, Map<String, Object> params, int limit, int offset) {
         return jdbc.sql("""
-                select t.id, t.type, t.tmdb_id, t.title_ko, t.original_title, t.release_date, t.poster_path,
+                select t.id, t.type, t.tmdb_id, t.title_ko, t.original_title, t.title_en, t.release_date, t.poster_path,
                        tm.score::float8 as tmdb_score, tm.vote_count as tmdb_votes,
                        im.score::float8 as imdb_score, im.vote_count as imdb_votes,
                        q.combined_pct::float8 as quality_pct,
                        coalesce((select array_agg(g.name_ko order by g.sort) from title_genre tg
                                  join genre g on g.code = tg.genre_code where tg.title_id = t.id), '{}') as genres,
                        coalesce((select array_agg(distinct tp.provider_id order by tp.provider_id)
-                                 from title_provider tp where tp.title_id = t.id), '{}') as provider_ids
+                                 from title_ott tp where tp.title_id = t.id), '{}') as provider_ids
                 from title t
                 left join rating_raw tm on tm.title_id = t.id and tm.source = 'TMDB'
                 left join rating_raw im on im.title_id = t.id and im.source = 'IMDB'
@@ -124,7 +130,7 @@ public class TitleQueryRepository {
                 .param("limit", limit)
                 .param("offset", offset)
                 .query((rs, i) -> new TitleCard(rs.getLong("id"), rs.getString("type"), rs.getInt("tmdb_id"),
-                        rs.getString("title_ko"), rs.getString("original_title"),
+                        rs.getString("title_ko"), rs.getString("original_title"), rs.getString("title_en"),
                         rs.getObject("release_date", LocalDate.class), rs.getString("poster_path"),
                         (Double) rs.getObject("tmdb_score", Double.class), (Integer) rs.getObject("tmdb_votes", Integer.class),
                         (Double) rs.getObject("imdb_score", Double.class), (Integer) rs.getObject("imdb_votes", Integer.class),

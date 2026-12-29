@@ -46,6 +46,7 @@ public final class TmdbDetailMapper {
                 text(root.path("external_ids").path("imdb_id")),
                 text(root.path(movie ? "title" : "name")),
                 text(root.path(movie ? "original_title" : "original_name")),
+                englishTitle(root.path("translations").path("translations"), movie ? "title" : "name"),
                 text(root.path("original_language")),
                 text(root.path("overview")),
                 date(root.path(movie ? "release_date" : "first_air_date")),
@@ -64,6 +65,22 @@ public final class TmdbDetailMapper {
                 providers(root.path("watch/providers").path("results").path(region)),
                 reviews(reviewsPage.path("results")),
                 movie ? List.of() : seasons(root.path("seasons")));
+    }
+
+    /** 영어 제목 (미국 표기 먼저). 원제가 영어인 작품은 TMDB가 비워 두는 일이 많은데, 그때는 원제로 찾을 수 있다 */
+    private static String englishTitle(JsonNode translations, String field) {
+        String found = null;
+        for (JsonNode t : translations) {
+            String title = text(t.path("data").path(field));
+            if (title == null || !"en".equals(t.path("iso_639_1").asString())) {
+                continue;
+            }
+            if ("US".equals(t.path("iso_3166_1").asString())) {
+                return title;
+            }
+            found = found == null ? title : found;
+        }
+        return found;
     }
 
     private static List<Season> seasons(JsonNode array) {

@@ -6,7 +6,7 @@ parts:
   - {name: 작업 서버, role: "필요할 때만 켜짐. 수집 · 정리 · 리뷰 분석 · 한줄평 · 태깅 · 임베딩 · 새벽 파이프라인, 할 일이 없으면 꺼짐", tech: "Spring Boot · Spring Batch, batch.jar (포트 없음)", path: backend/batch/}
   - {name: 공통 모듈, role: "두 서버가 같이 쓰는 엔티티 · 설정 · TMDB/LLM/임베딩 클라이언트 · 잡 요청 큐 · DB 마이그레이션", tech: "Java 라이브러리 (Gradle :core)", path: backend/core/}
   - {name: DB, role: "작품 · 평점 · 리뷰 분석 · 태그 · 임베딩 · 사용자 데이터 · 잡 요청 큐", tech: "PostgreSQL 17 · pgvector · pg_trgm (Docker, 개발 포트 5435)", path: backend/core/src/main/resources/db/migration/}
-  - {name: Ollama, role: "로컬 LLM과 임베딩 (비용 없음)", tech: "gemma4:26b · qwen3.8:27b · bge-m3, 기본 localhost:11434", path: backend/core/src/main/resources/ott-common.yml}
+  - {name: Ollama, role: "로컬 LLM과 임베딩 (비용 없음)", tech: "gemma4:26b · qwen4:35b-a3b · bge-m3, 기본 localhost:11434", path: backend/core/src/main/resources/ott-common.yml}
   - {name: 외부 데이터, role: "작품 · OTT · 리뷰 · 출연진 · 평점 · 순위 · 수상 원본", tech: "TMDB API · IMDb 데이터셋 · 넷플릭스 TOP 10 TSV · 위키데이터 SPARQL", path: "backend/*/src/main/java/dev/seomyeongin/ott/source/"}
   - {name: Claude API, role: "작품 한줄평 · 리뷰 재판정 (선택, 키가 없으면 로컬 모델)", tech: anthropic-java 3.3.0, path: backend/batch/src/main/java/dev/seomyeongin/ott/review/ClaudeLlm.java}
   - {name: 알림, role: "새벽 파이프라인 결과 · 실패 알림 (둘 다 비면 로그만)", tech: "텔레그램 봇 · ntfy 주소(OTT_NOTIFY_URL)", path: backend/batch/src/main/java/dev/seomyeongin/ott/ops/Notifier.java}
@@ -30,6 +30,7 @@ links:
 notes: |
   - 두 서버는 서로 직접 부르지 않는다. 잡 요청은 DB 큐, 홈 갱신은 NOTIFY. 잡 실행은 advisory lock으로 한 서버만.
   - 웹 서버 jar에는 배치 코드(Spring Batch · Claude SDK · 수집기)가, 작업 서버 jar에는 Tomcat · Security가 없다.
+  - 새벽 파이프라인은 맨 앞에서 DB를 백업한다(`scripts/macos/backup-db.sh` → `~/Backups/ott-curator`, 되돌리기 `restore-db.sh`).
   - DB 마이그레이션은 추가만 한다(웹 서버만 새로 배포하면 작업 서버는 옛 코드로 돈다). 컬럼 삭제 · 이름 변경은 배치가 쉴 때.
   - 비밀값은 `.env`(git 제외)에만 두고 `scripts/macos/run.sh` · `run-worker.sh`가 서버를 띄울 때 읽는다.
   - 관리 API(`/api/admin/**`)는 관리자 HTTP Basic, 가족 계정은 403.

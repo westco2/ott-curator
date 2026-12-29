@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -31,7 +32,7 @@ class ReviewAnalyzerTest {
     static OttProperties props(Escalation escalation, int maxChars) {
         return new OttProperties(false, null, null, new OttProperties.Imdb(false, null, null, Path.of("."), null), null,
                 new OttProperties.Llm("http://localhost:11434", Duration.ofMinutes(1), "", "gemma4:26b",
-                        escalation == Escalation.CLAUDE ? "claude-haiku-5-5" : "qwen3.8:27b", escalation, 0.7, SummaryProvider.AUTO, "claude-sonnet-5-5", "gemma4:31b"),
+                        escalation == Escalation.CLAUDE ? "claude-haiku-5-5" : "qwen4:35b-a3b", escalation, 0.7, SummaryProvider.AUTO, "claude-sonnet-5-5", "gemma4:31b"),
                 new OttProperties.Review(20, 100, maxChars, 5, 10, 200));
     }
 
@@ -73,7 +74,7 @@ class ReviewAnalyzerTest {
     void 범위를_벗어난_값과_빈_항목을_정리한다() {
         given(local.generate(any())).willReturn(new ReviewVerdict.Batch(List.of(new ReviewVerdict(1, Sentiment.MIXED,
                 3.0, -0.2, null, List.of(new AspectOpinion(Aspect.ENDING, -5), new AspectOpinion(null, 1)),
-                List.of(" 결말이 아쉬움 ", "", "b", "c"), true))));
+                List.of("1차대전题材에 대한 몰입 부족", " 결말이 아쉬움 ", "", "b", "c"), true))));
         ReviewAnalyzer analyzer = new ReviewAnalyzer(local, claude, props(Escalation.CLAUDE, 4000));
 
         ReviewVerdict v = analyzer.classify(List.of(input(1, "x"))).getFirst();
@@ -93,9 +94,9 @@ class ReviewAnalyzerTest {
 
         assertThat(on.needsEscalation(verdict(1, Sentiment.MIXED, 0.95))).isFalse();   // MIXED라도 확신 높으면 그대로
         assertThat(on.needsEscalation(verdict(1, Sentiment.POSITIVE, 0.5))).isTrue();
-        assertThat(on.canEscalate()).isTrue();
+        assertThat(on.escalationProblem()).isEmpty();
         assertThat(off.needsEscalation(verdict(1, Sentiment.POSITIVE, 0.5))).isFalse();
-        assertThat(off.canEscalate()).isFalse();
+        assertThat(off.escalationProblem()).isPresent();
     }
 
     @Test
@@ -108,18 +109,20 @@ class ReviewAnalyzerTest {
         List<ReviewInput> unsure = List.of(input(1, "a"), input(2, "b"));
 
         ReviewAnalyzer viaOllama = new ReviewAnalyzer(local, claude, props(Escalation.OLLAMA, 4000));
-        assertThat(viaOllama.canEscalate()).isTrue();   // 로컬이라 키가 필요 없다
+        assertThat(viaOllama.escalationProblem()).isEmpty();   // 로컬이라 키가 필요 없다
         assertThat(viaOllama.rejudge(unsure)).extracting(ReviewVerdict::sentiment)
                 .containsExactly(Sentiment.MIXED, Sentiment.NEGATIVE);
         ArgumentCaptor<LlmRequest<ReviewVerdict.Batch>> captor = ArgumentCaptor.forClass(LlmRequest.class);
         Mockito.verify(local).generate(captor.capture());
-        assertThat(captor.getValue().model()).isEqualTo("qwen3.8:27b");
+        assertThat(captor.getValue().model()).isEqualTo("qwen4:35b-a3b");
         assertThat(captor.getValue().user()).contains("[리뷰 1]", "[리뷰 2]");
         Mockito.verifyNoInteractions(claude);
+        given(local.problem("qwen4:35b-a3b")).willReturn(Optional.of("모델 없음"));   // 받아 두지 않은 모델
+        assertThat(viaOllama.escalationProblem()).hasValue("모델 없음");
 
         ReviewAnalyzer viaClaude = new ReviewAnalyzer(local, claude, props(Escalation.CLAUDE, 4000));
         given(claude.available()).willReturn(false);
-        assertThat(viaClaude.canEscalate()).isFalse();  // 키가 없으면 PENDING으로 미룸
+        assertThat(viaClaude.escalationProblem()).hasValue("ANTHROPIC_API_KEY 없음");  // 키가 없으면 PENDING으로 미룸
         viaClaude.rejudge(unsure);
         Mockito.verify(claude).generate(any());
     }

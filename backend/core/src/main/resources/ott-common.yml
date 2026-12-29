@@ -66,9 +66,10 @@ ott:
     anthropic-api-key: ${ANTHROPIC_API_KEY:}
     review-model: gemma4:26b
     # 재판정: ollama(로컬 Qwen, 기본) | claude(claude-haiku-5-5로 모델도 바꿀 것) | none
-    # 실측: qwen3.8:27b think 끔 리뷰당 약 15초(하나씩), think 켬은 너무 느려 쓰지 않음 → 묶어서 보낸다
+    # 답을 달아 둔 리뷰 70개로 비교(2026-12-29, 다섯 개씩 · think 끔): qwen4 56개 · 2.5초, qwen3.8:27b 47개 · 4.9초, gemma4 46개 · 2.7초
+    # 새벽에 잠깐 올렸다 내린다. gemma4와 함께 올려도 64GB에 들어간다. 모델이 없으면 새벽 알림의 "확인할 것"에 나온다
     escalation: ollama
-    escalation-model: qwen3.8:27b
+    escalation-model: qwen4:35b-a3b
     chat-model: gemma4:26b            # 채팅 추천 (조건 뽑기 · 고르기)
     embedding-model: bge-m3           # 뜻으로 찾기 · 취향 추천 (다국어, 1024차원). 바꾸면 V8의 vector(1024)도 맞출 것
     escalation-threshold: 0.85         # 맛보기에서 gemma가 거의 0.9+ 확신 → 0.7은 1%만 걸려 상향

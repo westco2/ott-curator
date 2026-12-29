@@ -33,6 +33,13 @@
   "external_ids": {
     "imdb_id": "tt6751668"
   },
+  "translations": {
+    "translations": [
+      { "iso_3166_1": "FR", "iso_639_1": "fr", "data": { "title": "Parasite (FR)" } },
+      { "iso_3166_1": "GB", "iso_639_1": "en", "data": { "title": "Parasite (GB)" } },
+      { "iso_3166_1": "US", "iso_639_1": "en", "data": { "title": "Parasite" } }
+    ]
+  },
   "keywords": {
     "keywords": [
       {

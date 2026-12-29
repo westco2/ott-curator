@@ -12,6 +12,7 @@ export interface TitleCard {
   tmdbId: number
   titleKo: string | null
   originalTitle: string | null
+  titleEn: string | null
   releaseDate: string | null
   posterPath: string | null
   tmdbScore: number | null

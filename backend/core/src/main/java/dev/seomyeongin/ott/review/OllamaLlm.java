@@ -3,9 +3,11 @@ package dev.seomyeongin.ott.review;
 import java.net.http.HttpClient;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -70,6 +72,18 @@ public class OllamaLlm implements StructuredLlm {
     @Override
     public boolean available() {
         return true;
+    }
+
+    /** 이 모델을 지금 쓸 수 없는 이유 (모델을 받아 두지 않았거나 Ollama가 꺼져 있음). 쓸 수 있으면 비어 있다 */
+    public Optional<String> problem(String model) {
+        try {
+            http.post().uri("/api/show").body(Map.of("model", model)).retrieve().toBodilessEntity();
+            return Optional.empty();
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.of("모델 " + model + " 없음 (ollama pull " + model + ")");
+        } catch (RestClientException e) {
+            return Optional.of("Ollama에 연결하지 못함");
+        }
     }
 
     @Override

@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import dev.seomyeongin.ott.TestcontainersConfiguration;
+import dev.seomyeongin.ott.normalize.TagRules;
 
 /** 실제 Postgres에서 정규화 잡 전체를 돌려 장르 · 태그 · 품질점수 결과를 확인한다. */
 @SpringBootTest(properties = { "ott.admin.password=test" })
@@ -46,6 +47,7 @@ class NormalizeJobIntegrationTest {
             rating(id, "TMDB", 5.5 + i * 0.1, 200);
         }
         drama = title("TV", 10, "오징어 게임", "오징어 게임", 80.0);
+        jdbc.update("update title set title_en = 'Squid Game' where id = ?", drama);
 
         rating(classic, "TMDB", 8.5, 20000);
         rating(classic, "IMDB", 8.5, 1_000_000);
@@ -70,7 +72,8 @@ class NormalizeJobIntegrationTest {
         // 제목: 괄호 부제 제거, 초성
         Map<String, Object> names = jdbc.queryForMap("select norm_title, norm_original, choseong from title where id = ?", oneVote);
         assertThat(names).containsEntry("norm_title", "아무도모르는영화").containsEntry("norm_original", "nobodyknows");
-        assertThat(jdbc.queryForObject("select choseong from title where id = ?", String.class, drama)).isEqualTo("ㅇㅈㅇㄱㅇ");
+        assertThat(jdbc.queryForMap("select choseong, norm_en from title where id = ?", drama))
+                .containsEntry("choseong", "ㅇㅈㅇㄱㅇ").containsEntry("norm_en", "squidgame");
 
         // 장르: TV 묶음 장르는 둘로 나누고, 'TV 영화'는 장르로 쓰지 않는다
         assertThat(jdbc.queryForList("select genre_code from title_genre where title_id = ? order by 1", String.class, drama))
@@ -109,6 +112,59 @@ class NormalizeJobIntegrationTest {
         JobExecution afterChange = runAndWait();
         assertThat(step(afterChange, "titleNormalizeStep")).isEqualTo(1);
         assertThat(jdbc.queryForObject("select norm_title from title where id = ?", String.class, drama)).isEqualTo("오징어게임2");
+    }
+
+    @Test
+    void 작품_정보와_어긋나는_태그는_지우고_모르는_것은_둔다() throws Exception {
+        runAndWait();   // 태그 사전을 먼저 채운다
+        long titanic = tagged("MOVIE", 21, List.of(10749, 18), "romcom", "miniseries", "mood_romantic");
+        long romcom = tagged("MOVIE", 22, List.of(10749, 35), "romcom");
+        long loveStory = tagged("TV", 23, List.of(18), "romcom", "mood_light", "mood_romantic", "miniseries");
+        long longSeries = tagged("TV", 24, List.of(18), "romcom", "mood_dramatic", "miniseries");
+        long romanceGenre = tagged("TV", 28, List.of(10749, 35), "romcom");   // 드물게 로맨스 장르가 붙은 드라마
+        long variety = tagged("TV", 25, List.of(), "variety", "miniseries");
+        long volleyball = tagged("TV", 26, List.of(16), "mood_exciting");
+        long palace = tagged("TV", 27, List.of(18), "joseon", "miniseries");
+        jdbc.update("update title set season_count = 1, episode_count = 16, origin_countries = '{KR}' where id = ?", loveStory);
+        jdbc.update("update title set season_count = 6, episode_count = 60 where id = ?", longSeries);
+        jdbc.update("update title set season_count = 1, episode_count = 8 where id = ?", variety);
+        jdbc.update("update title set origin_countries = '{JP}' where id = ?", volleyball);
+        jdbc.update("update title set origin_countries = '{CN}', original_language = 'zh' where id = ?", palace);   // 회차는 모른다
+        jdbc.update("insert into title_keyword_raw (title_id, tmdb_keyword_id, name) values (?, 3, 'competition'), (?, 4, 'anime')",
+                volleyball, volleyball);
+
+        assertThat(runAndWait().getStatus()).isEqualTo(BatchStatus.COMPLETED);
+
+        assertThat(tags(titanic)).containsExactly("mood_romantic");
+        assertThat(tags(romcom)).containsExactly("romcom");
+        assertThat(tags(loveStory)).containsExactly("miniseries", "mood_light", "mood_romantic", "romcom");
+        assertThat(tags(longSeries)).containsExactly("mood_dramatic");
+        assertThat(tags(romanceGenre)).containsExactly("romcom");
+        assertThat(tags(variety)).containsExactly("variety");
+        assertThat(tags(volleyball)).containsExactly("anime", "mood_exciting");   // 키워드 competition → 예능은 지운다
+        assertThat(tags(palace)).containsExactly("miniseries");
+    }
+
+    @Test
+    void 태그_규칙이_쓰는_장르가_모두_있다() {
+        List<String> used = java.util.regex.Pattern.compile("genre_code in \\(([^)]*)\\)").matcher(TagRules.sql()).results()
+                .flatMap(m -> java.util.Arrays.stream(m.group(1).replace("'", "").split(", "))).distinct().toList();
+        assertThat(jdbc.queryForList("select code from genre", String.class)).containsAll(used);
+    }
+
+    private long tagged(String type, int tmdbId, List<Integer> tmdbGenres, String... llmTags) {
+        long id = title(type, tmdbId, "작품 " + tmdbId, "Title " + tmdbId, 1.0);
+        tmdbGenres.forEach(g -> jdbc.update("insert into title_genre_raw (title_id, tmdb_genre_id, name) values (?, ?, '')", id, g));
+        for (String code : llmTags) {
+            assertThat(jdbc.update("insert into title_tag (title_id, tag_id, source, weight) select ?, id, 'LLM', 1 from tag where code = ?",
+                    id, code)).as(code).isEqualTo(1);
+        }
+        return id;
+    }
+
+    private List<String> tags(long titleId) {
+        return jdbc.queryForList("select t.code from title_tag tt join tag t on t.id = tt.tag_id where tt.title_id = ? order by 1",
+                String.class, titleId);
     }
 
     private List<Map<String, Object>> snapshot() {

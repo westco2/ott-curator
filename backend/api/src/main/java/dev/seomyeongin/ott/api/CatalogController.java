@@ -64,7 +64,7 @@ public class CatalogController {
         return showcase.similar(id, 20, currentUser.idOrAnonymous());
     }
 
-    /** 제목 검색 (한글 제목 · 원제 · 초성). 자동완성은 limit을 작게 */
+    /** 제목 검색 (한글 제목 · 원제 · 영어 제목 · 초성). 자동완성은 limit을 작게 */
     @GetMapping("/search")
     public List<TitleCard> search(@RequestParam @jakarta.validation.constraints.Size(min = 1, max = 100) String q,
             @RequestParam(defaultValue = "40") @Min(1) @Max(100) int limit) {

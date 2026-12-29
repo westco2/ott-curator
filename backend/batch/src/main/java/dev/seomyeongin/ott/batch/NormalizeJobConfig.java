@@ -22,6 +22,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import dev.seomyeongin.ott.normalize.TagDictionary;
 import dev.seomyeongin.ott.normalize.TagDictionary.TagDef;
+import dev.seomyeongin.ott.normalize.TagRules;
 import dev.seomyeongin.ott.normalize.TitleNormalizer;
 
 /**
@@ -30,7 +31,7 @@ import dev.seomyeongin.ott.normalize.TitleNormalizer;
  *   <li>태그 사전 동기화: tags.tsv → tag · tag_synonym</li>
  *   <li>제목 정규화: 검색 · 매칭용 정규화 제목과 초성 (바뀐 작품만)</li>
  *   <li>공통 장르: TMDB 영화/TV 장르 → 공통 장르 19개</li>
- *   <li>태그: TMDB 키워드 → 사전 태그, 사전에 없는 키워드는 후보로</li>
+ *   <li>태그: TMDB 키워드 → 사전 태그, 사전에 없는 키워드는 후보로. 작품 정보와 어긋나는 태그는 지운다({@link TagRules})</li>
  *   <li>품질점수: 투표 수 보정(Bayesian) → 소스 · 영화/드라마별 백분위 → 신뢰도 가중 평균 → 장르 내 백분위</li>
  * </ol>
  */
@@ -95,10 +96,10 @@ public class NormalizeJobConfig {
 
     // ---- 2. 제목 정규화 (청크)
 
-    record TitleNames(long id, String titleKo, String originalTitle) {
+    record TitleNames(long id, String titleKo, String originalTitle, String titleEn) {
     }
 
-    record NormalizedNames(long id, String normTitle, String normOriginal, String choseong) {
+    record NormalizedNames(long id, String normTitle, String normOriginal, String normEn, String choseong) {
     }
 
     @Bean
@@ -110,6 +111,7 @@ public class NormalizeJobConfig {
                 .processor(t -> new NormalizedNames(t.id(),
                         TitleNormalizer.normalize(t.titleKo()),
                         TitleNormalizer.normalize(t.originalTitle()),
+                        TitleNormalizer.normalize(t.titleEn()),
                         TitleNormalizer.choseong(t.titleKo())))
                 .writer(normalizedNamesWriter())
                 .build();
@@ -120,19 +122,20 @@ public class NormalizeJobConfig {
     @StepScope
     ListItemReader<TitleNames> titlesToNormalizeReader() {
         return new ListItemReader<>(jdbc.query("""
-                select id, title_ko, original_title from title
+                select id, title_ko, original_title, title_en from title
                 where normalized_at is null or normalized_at < updated_at
-                """, (rs, i) -> new TitleNames(rs.getLong(1), rs.getString(2), rs.getString(3))));
+                """, (rs, i) -> new TitleNames(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4))));
     }
 
     private ItemWriter<NormalizedNames> normalizedNamesWriter() {
         return chunk -> jdbc.batchUpdate("""
-                update title set norm_title = ?, norm_original = ?, choseong = ?, normalized_at = now() where id = ?
+                update title set norm_title = ?, norm_original = ?, norm_en = ?, choseong = ?, normalized_at = now() where id = ?
                 """, chunk.getItems(), chunk.size(), (ps, n) -> {
                     ps.setString(1, n.normTitle());
                     ps.setString(2, n.normOriginal());
-                    ps.setString(3, n.choseong());
-                    ps.setLong(4, n.id());
+                    ps.setString(3, n.normEn());
+                    ps.setString(4, n.choseong());
+                    ps.setLong(5, n.id());
                 });
     }
 
@@ -170,7 +173,7 @@ public class NormalizeJobConfig {
                 where not exists (select 1 from tag_synonym s where s.term = %1$s)
                 group by 1
                 having count(distinct k.title_id) >= 5;
-                """.formatted(NORM_KEYWORD));
+                """.formatted(NORM_KEYWORD) + TagRules.sql());
     }
 
     // ---- 5. 품질점수

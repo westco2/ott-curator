@@ -39,6 +39,18 @@ class TmdbDetailMapperTest {
     }
 
     @Test
+    void 영어_제목은_미국_표기를_먼저_쓰고_비어_있으면_null() throws IOException {
+        assertThat(TmdbDetailMapper.map(1L, TitleType.MOVIE, fixture("movie-detail.json"), "KR").titleEn()).isEqualTo("Parasite");
+        assertThat(TmdbDetailMapper.map(2L, TitleType.TV, fixture("tv-detail.json"), "KR").titleEn()).isEqualTo("Squid Game");
+
+        JsonNode english = JsonMapper.builder().build().readTree("""
+                {"id":603,"title":"매트릭스","original_title":"The Matrix",
+                 "translations":{"translations":[{"iso_3166_1":"US","iso_639_1":"en","data":{"title":""}}]}}
+                """);
+        assertThat(TmdbDetailMapper.map(3L, TitleType.MOVIE, english, "KR").titleEn()).isNull();
+    }
+
+    @Test
     void 영화_감독은_중복을_빼고_촬영감독은_제외하며_출연진은_10명까지() throws IOException {
         TitleDetail d = TmdbDetailMapper.map(1L, TitleType.MOVIE, fixture("movie-detail.json"), "KR");
 

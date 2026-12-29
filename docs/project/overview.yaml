@@ -6,11 +6,11 @@ stack:
   - {group: 백엔드, name: Spring Batch, version: Spring Boot BOM, use: "수집 · 분석 잡, 끊긴 실행 이어 돌리기 (작업 서버만)"}
   - {group: 백엔드, name: Spring Security, version: Spring Boot BOM, use: "세션 로그인 · 로그인 유지 · CSRF, 관리 API는 HTTP Basic (웹 서버만)"}
   - {group: 백엔드, name: Spring Data JPA, version: Spring Boot BOM, use: "엔티티 · DB 접근 (JdbcClient와 함께)"}
-  - {group: 백엔드, name: Flyway, version: Spring Boot BOM, use: "DB 마이그레이션 V1~V17 (core 모듈)"}
+  - {group: 백엔드, name: Flyway, version: Spring Boot BOM, use: "DB 마이그레이션 V1~V18 (core 모듈)"}
   - {group: 백엔드, name: anthropic-java, version: 3.3.0, use: "Claude 한줄평 · 리뷰 재판정 (선택, 작업 서버만)"}
   - {group: 백엔드, name: Gradle, version: 9.9.3, use: "멀티모듈 빌드 (core · api · batch)"}
   - {group: DB, name: PostgreSQL + pgvector, version: "pgvector/pgvector:pg17", use: "모든 데이터, 임베딩 근접 검색(vector) · 제목 유사도(pg_trgm). 개발 포트 5435"}
-  - {group: AI, name: Ollama, version: "", use: "로컬 LLM: 리뷰 분류 gemma4:26b · 재판정 qwen3.8:27b · 임베딩 bge-m3"}
+  - {group: AI, name: Ollama, version: "", use: "로컬 LLM: 리뷰 분류 gemma4:26b · 재판정 qwen4:35b-a3b · 임베딩 bge-m3"}
   - {group: 프런트엔드, name: React, version: 19.3.1, use: "화면 (홈 화면에 추가하는 PWA)"}
   - {group: 프런트엔드, name: React Router, version: 7.18.7, use: 주소별 화면 나누기}
   - {group: 프런트엔드, name: TanStack Query, version: 5.108.4, use: "API 불러오기 · 캐시 · 이어 불러오기"}
@@ -32,3 +32,5 @@ run:
   - {label: "화면 e2e (백엔드 없이)", command: "cd frontend && npm run test:e2e"}
   - {label: "상시 운영 설치 (맥미니 launchd, 다시 실행해도 됨)", command: ./scripts/macos/install-service.sh}
   - {label: 상시 운영 되돌리기, command: ./scripts/macos/uninstall-service.sh}
+  - {label: "DB 백업 (매일 새벽에도 저절로)", command: ./scripts/macos/backup-db.sh}
+  - {label: "DB 백업 목록 · 확인(--check) · 되돌리기(파일)", command: ./scripts/macos/restore-db.sh}

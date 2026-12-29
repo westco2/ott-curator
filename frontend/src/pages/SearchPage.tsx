@@ -2,14 +2,15 @@ import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { api } from '../api/client'
+import { api, type TitleCard } from '../api/client'
 import { TitleCardView } from '../components/TitleCardView'
 import { useProviders } from '../components/useProviders'
 import { useAuth } from '../components/useAuth'
 
 /**
- * 검색: 제목 검색(한글 · 원제 · 초성)과 뜻으로 찾기(임베딩)를 함께 보여준다.
- * 검색어가 문장처럼 보이거나(두 낱말 이상) 제목으로 찾은 작품이 없으면 뜻으로 찾은 작품을 먼저.
+ * 검색: 제목 검색(한글 · 원제 · 영어 제목 · 초성)과 뜻으로 찾기(임베딩)를 함께 보여준다.
+ * 검색어로 시작하는 제목이 있으면("money heist" · "종이의 집") 제목으로 찾은 작품을 먼저 보여 준다.
+ * 그런 제목이 없는데 문장처럼 보이거나(두 낱말 이상, "무서운 영화") 제목으로 찾은 작품이 없으면 뜻으로 찾은 작품을 먼저.
  */
 export function SearchPage() {
   const [params] = useSearchParams()
@@ -28,7 +29,8 @@ export function SearchPage() {
   })
 
   const sentence = q.split(/\s+/).length >= 2
-  const titleFirst = !sentence && (byTitle.data?.length ?? 0) > 0
+  const best = byTitle.data?.[0]   // 서버가 정확히 같은 제목 → 앞부분이 같은 제목 순으로 준다
+  const titleFirst = best != null && (!sentence || startsWith(best, q))
   const titleIds = new Set(byTitle.data?.map((t) => t.id))
 
   const titleSection = (
@@ -36,7 +38,7 @@ export function SearchPage() {
       <h2 id="by-title">제목으로 찾은 작품 <span className="muted">{byTitle.isSuccess ? `${byTitle.data.length}${byTitle.data.length === 60 ? '+' : ''}` : ''}</span></h2>
       {byTitle.isError && <p className="notice">검색하지 못했습니다.</p>}
       {byTitle.isSuccess && byTitle.data.length === 0 && (
-        <p className="muted small">제목이 일치하는 작품이 없어요. 띄어쓰기 없이, 원제(영문)나 초성(예: ㄱㅅㅊ)으로도 찾을 수 있어요.</p>
+        <p className="muted small">제목이 일치하는 작품이 없어요. 띄어쓰기 없이, 영어 제목이나 초성(예: ㄱㅅㅊ)으로도 찾을 수 있어요.</p>
       )}
       <ul className="grid">
         {byTitle.data?.map((t) => <TitleCardView key={t.id} title={t} providerById={byId} />)}
@@ -70,7 +72,16 @@ export function SearchPage() {
       <div className="page-head">
         <h1>“{q}” 검색 결과</h1>
       </div>
-      {titleFirst ? [titleSection, meaningSection] : [meaningSection, titleSection]}
+      {/* 차례는 제목 검색 결과를 봐야 정해진다. 먼저 그리면 결과가 온 순간 위아래가 뒤바뀌므로 그때까지 자리만 잡아 둔다 */}
+      {byTitle.isLoading
+        ? <div className="row-skeleton" aria-label="찾는 중" />
+        : titleFirst ? [titleSection, meaningSection] : [meaningSection, titleSection]}
     </>
   )
+}
+
+/** 한글 제목 · 원제 · 영어 제목 중 하나가 검색어로 시작하는가 (띄어쓰기 · 기호 · 대소문자 무시) */
+function startsWith(title: TitleCard, q: string) {
+  const plain = (s: string | null) => (s ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  return [title.titleKo, title.originalTitle, title.titleEn].some((name) => plain(name).startsWith(plain(q)))
 }

@@ -18,6 +18,7 @@ tables:
       - {name: imdb_id, type: varchar(16)}
       - {name: title_ko, type: text}
       - {name: original_title, type: text}
+      - {name: title_en, type: text, desc: "영어 제목. TMDB에 없거나 원제가 영어면 비어 있을 수 있다"}
       - {name: original_language, type: varchar(8)}
       - {name: overview, type: text}
       - {name: release_date, type: date, desc: "영화는 개봉일, 드라마는 첫 방영일"}
@@ -33,10 +34,11 @@ tables:
       - {name: updated_at, type: timestamptz, required: true}
       - {name: norm_title, type: text, desc: "한글 제목 정규화 (소문자, 공백 · 기호 · 괄호 부제 제거)"}
       - {name: norm_original, type: text, desc: 원제 정규화}
+      - {name: norm_en, type: text, desc: 영어 제목 정규화}
       - {name: choseong, type: text, desc: 한글 제목 초성}
       - {name: normalized_at, type: timestamptz}
   - name: title_provider
-    desc: 작품 × OTT × 제공 방식. first_seen_at으로 새로 들어온 작품을 판단
+    desc: "작품 × OTT × 제공 방식. first_seen_at으로 새로 들어온 작품을 판단. 구독 · 무료 · 광고형만 추린 뷰가 title_ott (카드 로고 · OTT 필터 · 구독 기준)"
     columns:
       - {name: title_id, type: bigint, required: true, key: pk, ref: title.id}
       - {name: provider_id, type: integer, required: true, key: pk, ref: provider.id}

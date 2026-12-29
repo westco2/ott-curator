@@ -10,4 +10,6 @@ set -a; . ./.env; set +a
 # 상시 운영은 매일 새벽 파이프라인. .env의 OTT_SCHEDULE_ENABLED는 개발(:batch:bootRun)용이라 false여도 여기서는 켠다
 # (끄려면 .env에 OTT_SERVICE_SCHEDULE_ENABLED=false → 관리 API 요청만 처리)
 export OTT_SCHEDULE_ENABLED=${OTT_SERVICE_SCHEDULE_ENABLED:-true}
+# 파이프라인 맨 앞에서 DB를 백업한다 (~/Backups/ott-curator, 되돌리기는 restore-db.sh)
+export OTT_BACKUP_SCRIPT=$ROOT/scripts/macos/backup-db.sh
 exec /opt/homebrew/opt/openjdk@21/bin/java -Xmx2g -jar $APP/batch.jar

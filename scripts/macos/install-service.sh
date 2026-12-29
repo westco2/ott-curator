@@ -14,7 +14,7 @@
 # - 빌드한 jar와 화면은 ~/Library/Application Support/ott-curator로 복사해서 돌린다 (개발용 빌드와 분리)
 # - 바깥 주소: `tailscale serve` (HTTPS 443 + HTTP 8097) → Tailscale에 로그인한 기기만. 80은 my-home-control이 쓰고 있다
 #   HTTPS는 Tailscale 관리 페이지(DNS → HTTPS Certificates)를 켜야 된다. 안드로이드 Chrome은 HTTPS여야 앱으로 설치된다
-# - DB: docker compose (restart: unless-stopped)
+# - DB: docker compose (restart: unless-stopped). 새벽 파이프라인 맨 앞에서 backup-db.sh가 백업하고, 되돌리기는 restore-db.sh
 # 안전장치:
 # - 작업 서버가 배치를 돌리는 중에 새 DB 마이그레이션이 있으면 멈춘다 (도는 배치는 예전 코드라 바뀐 DB에서 깨질 수 있다)
 #   → 마이그레이션은 예전 코드에서도 되게 "추가"만 하고, 지우거나 이름을 바꾸는 건 배치가 쉴 때 배포

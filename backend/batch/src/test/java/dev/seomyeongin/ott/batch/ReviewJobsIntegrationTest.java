@@ -27,6 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import dev.seomyeongin.ott.TestcontainersConfiguration;
 import dev.seomyeongin.ott.review.ClaudeLlm;
+import dev.seomyeongin.ott.review.LlmException;
 import dev.seomyeongin.ott.review.LlmRequest;
 import dev.seomyeongin.ott.review.OllamaLlm;
 import dev.seomyeongin.ott.review.ReviewVerdict;
@@ -137,6 +138,24 @@ class ReviewJobsIntegrationTest {
         assertThat(summary).containsEntry("review_count", 4).containsEntry("positive_count", 3)
                 .containsEntry("negative_count", 1).containsEntry("mixed_count", 0);
         assertThat(summary.get("languages").toString()).isEqualTo("{\"en\": 4}");
+    }
+
+    @Test
+    void 재판정_묶음이_실패하면_하나씩_다시_물어_실패한_리뷰만_미뤄둔다() throws Exception {
+        review("r7", "What a delightful way to waste an evening, sarcasm fully intended here.");
+        given(claude.available()).willReturn(true);
+        given(claude.generate(any())).willAnswer(inv -> {
+            LlmRequest<?> req = inv.getArgument(0);
+            if (req.user().contains("well spent")) {   // r4가 들어 있으면 실패
+                throw new LlmException("응답 형식이 맞지 않음");
+            }
+            return answer(req, 0.9, 0.9, Sentiment.NEGATIVE);
+        });
+
+        assertThat(runAndWait(ReviewAnalyzeJobConfig.JOB_NAME, null).getStatus()).isEqualTo(BatchStatus.COMPLETED);
+
+        assertThat(analysis("r4")).containsEntry("escalation", "PENDING").containsEntry("sentiment", "POSITIVE");
+        assertThat(analysis("r7")).containsEntry("escalation", "DONE").containsEntry("sentiment", "NEGATIVE");
     }
 
     @Test

@@ -66,7 +66,7 @@ public class ShowcaseQuery {
                 select t.id from title t join title_quality q on q.title_id = t.id
                 where q.combined_pct >= 0.97
                   and exists (select 1 from rating_raw r where r.title_id = t.id and r.source = 'IMDB' and r.vote_count >= 20000)
-                  and exists (select 1 from title_provider tp where tp.title_id = t.id)
+                  and exists (select 1 from title_ott tp where tp.title_id = t.id)
                   and """ + " " + BASE + """
 
                 order by t.id

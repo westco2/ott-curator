@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.batch.infrastructure.item.Chunk;
 import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,6 +28,8 @@ public class ReviewAnalysisWriter implements ItemWriter<ReviewAnalysisWriter.Ite
 
     public record Item(long reviewId, String contentHash, ReviewInput input) {
     }
+
+    private static final Logger log = LoggerFactory.getLogger(ReviewAnalysisWriter.class);
 
     private final ReviewAnalyzer analyzer;
     private final JdbcTemplate jdbc;
@@ -55,13 +59,25 @@ public class ReviewAnalysisWriter implements ItemWriter<ReviewAnalysisWriter.Ite
         save(rows);
     }
 
-    /** 재판정 (묶어서 한 번에). 실패하면 로컬 결과를 PENDING으로 남겨 다음 실행에서 다시 시도한다. */
+    /**
+     * 재판정 (묶어서 한 번에). 묶음이 실패하면 하나씩 다시 물어 문제 있는 글 하나가 나머지까지 막지 않게 하고,
+     * 그래도 실패한 것만 PENDING으로 남겨 다음 실행에서 다시 시도한다 (남은 수는 새벽 알림에 나온다).
+     */
     List<Row> rejudged(List<Item> items, List<ReviewVerdict> locals) {
         List<ReviewVerdict> remote;
         try {
             remote = analyzer.rejudge(items.stream().map(Item::input).toList());
         } catch (LlmException e) {
-            return pending(items, locals);
+            if (items.size() == 1) {
+                log.warn("재판정 실패 (리뷰 {}): {}", items.getFirst().reviewId(), e.getMessage());
+                return pending(items, locals);
+            }
+            log.warn("재판정 묶음 {}개 실패, 하나씩 다시: {}", items.size(), e.getMessage());
+            List<Row> rows = new ArrayList<>(items.size());
+            for (int i = 0; i < items.size(); i++) {
+                rows.addAll(rejudged(List.of(items.get(i)), List.of(locals.get(i))));
+            }
+            return rows;
         }
         List<Row> rows = new ArrayList<>(items.size());
         for (int i = 0; i < items.size(); i++) {

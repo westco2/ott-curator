@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -42,7 +43,7 @@ public class ReviewAnalyzer {
 
     /** 재판정 대상인가: Step 0 결과에 따라 MIXED 여부가 아니라 확신도만 본다 */
     public boolean needsEscalation(ReviewVerdict v) {
-        return llm.escalation() != OttProperties.Llm.Escalation.NONE && v.confidence() < llm.escalationThreshold();
+        return escalationOn() && v.confidence() < llm.escalationThreshold();
     }
 
     /**
@@ -54,12 +55,17 @@ public class ReviewAnalyzer {
         return local == ReviewVerdict.Sentiment.POSITIVE && remote == ReviewVerdict.Sentiment.MIXED;
     }
 
-    /** 지금 재판정 모델을 쓸 수 있는가 (Claude는 API 키가 있어야 한다) */
-    public boolean canEscalate() {
+    /** 재판정을 켜 두었는가 (ott.llm.escalation) */
+    public boolean escalationOn() {
+        return llm.escalation() != OttProperties.Llm.Escalation.NONE;
+    }
+
+    /** 지금 재판정 모델을 쓸 수 없는 이유. 쓸 수 있으면 비어 있다 */
+    public Optional<String> escalationProblem() {
         return switch (llm.escalation()) {
-            case OLLAMA -> true;
-            case CLAUDE -> claude.available();
-            case NONE -> false;
+            case OLLAMA -> local.problem(llm.escalationModel());
+            case CLAUDE -> claude.available() ? Optional.empty() : Optional.of("ANTHROPIC_API_KEY 없음");
+            case NONE -> Optional.of("재판정을 꺼 둠 (ott.llm.escalation=none)");
         };
     }
 
@@ -117,7 +123,10 @@ public class ReviewAnalyzer {
         return ordered;
     }
 
-    /** 범위를 벗어난 값 · 누락된 목록을 정리한다 */
+    /**
+     * 범위를 벗어난 값 · 누락된 목록을 정리한다.
+     * Qwen은 스무 문장에 하나꼴로 한자 낱말을 섞는다("1차대전题材에 대한 몰입 부족"). 한줄평의 재료가 되므로 그 문장은 버린다.
+     */
     private static ReviewVerdict normalize(ReviewVerdict v) {
         return new ReviewVerdict(v.index(), v.sentiment(),
                 clamp(v.score(), -1, 1), clamp(v.confidence(), 0, 1),
@@ -127,7 +136,8 @@ public class ReviewAnalyzer {
                         .map(a -> new ReviewVerdict.AspectOpinion(a.aspect(), Integer.signum(a.polarity())))
                         .toList(),
                 v.highlights() == null ? List.of() : v.highlights().stream()
-                        .filter(h -> h != null && !h.isBlank()).map(String::strip).limit(2).toList(),
+                        .filter(h -> h != null && !h.isBlank() && h.codePoints().noneMatch(Character::isIdeographic))
+                        .map(String::strip).limit(2).toList(),
                 v.spoiler());
     }
 

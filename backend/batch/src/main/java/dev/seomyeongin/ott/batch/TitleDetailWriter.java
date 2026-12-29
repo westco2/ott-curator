@@ -33,7 +33,7 @@ public class TitleDetailWriter implements ItemWriter<TitleDetail> {
     public void write(Chunk<? extends TitleDetail> chunk) {
         for (TitleDetail d : chunk) {
             if (d.notFound()) {
-                jdbc.update("delete from title where id = ?", d.titleId());
+                removeVanished(d.titleId());
                 continue;
             }
             updateTitle(d);
@@ -46,9 +46,25 @@ public class TitleDetailWriter implements ItemWriter<TitleDetail> {
         }
     }
 
+    /**
+     * TMDB에서 사라진 작품. 가족이 좋아요 · 봤어요 · 관심 없음을 남긴 작품은 지우지 않는다: 작품을 지우면 표시도 함께 지워지는데,
+     * 표시는 이 DB에만 있어 다시 받을 수 없다. 볼 곳만 비우고, 저장해 둔 정보로 내 목록에 계속 보인다.
+     */
+    private void removeVanished(long titleId) {
+        int deleted = jdbc.update("""
+                delete from title t where t.id = ?
+                  and not exists (select 1 from user_reaction r where r.title_id = t.id)
+                  and not exists (select 1 from user_watched w where w.title_id = t.id)
+                """, titleId);
+        if (deleted == 0) {
+            jdbc.update("delete from title_provider where title_id = ?", titleId);
+            jdbc.update("update title set detail_fetched_at = now() where id = ?", titleId);   // 다음 확인은 detail-refresh-days 뒤에
+        }
+    }
+
     private void updateTitle(TitleDetail d) {
         jdbc.update("""
-                update title set imdb_id = ?, title_ko = ?, original_title = ?, original_language = ?, overview = ?,
+                update title set imdb_id = ?, title_ko = ?, original_title = ?, title_en = ?, original_language = ?, overview = ?,
                        release_date = ?, runtime_minutes = ?, season_count = ?, episode_count = ?,
                        poster_path = ?, backdrop_path = ?, origin_countries = ?, tmdb_popularity = ?,
                        detail_fetched_at = now(), updated_at = now()
@@ -59,6 +75,7 @@ public class TitleDetailWriter implements ItemWriter<TitleDetail> {
                     ps.setString(i++, d.imdbId());
                     ps.setString(i++, d.titleKo());
                     ps.setString(i++, d.originalTitle());
+                    ps.setString(i++, d.titleEn());
                     ps.setString(i++, d.originalLanguage());
                     ps.setString(i++, d.overview());
                     ps.setDate(i++, d.releaseDate() == null ? null : Date.valueOf(d.releaseDate()));

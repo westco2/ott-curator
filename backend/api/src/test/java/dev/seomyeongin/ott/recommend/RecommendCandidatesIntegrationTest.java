@@ -51,9 +51,18 @@ class RecommendCandidatesIntegrationTest {
     }
 
     @Test
-    void OTT를_말하지_않으면_구독_OTT_안에서만() {
+    void 봤어요로_표시한_작품은_빠지고_다른_사람의_표시는_상관없다() {
+        jdbc.update("insert into app_user (username, display_name) values ('other', '다른 사람') on conflict do nothing");
+        long other = jdbc.queryForObject("select id from app_user where username = 'other'", Long.class);
+        jdbc.update("insert into user_watched (user_id, title_id) values (1, ?), (?, ?)", sf1, other, sf2);
+        assertThat(service.candidates(criteria(List.of("SCIFI"), List.of()), List.of(), 1L))
+                .containsExactlyInAnyOrder(interstellar, sf2, sf3);
+    }
+
+    @Test
+    void OTT를_말하지_않으면_구독_OTT_안에서만_대여는_빼고() {
         jdbc.update("insert into provider (id, name, display_priority, enabled) values (8, 'Netflix', 1, true)");
-        jdbc.update("insert into title_provider (title_id, provider_id, monetization) values (?, 8, 'FLATRATE')", sf2);
+        jdbc.update("insert into title_provider (title_id, provider_id, monetization) values (?, 8, 'FLATRATE'), (?, 8, 'RENT')", sf2, sf3);
         jdbc.update("insert into user_subscription (user_id, provider_id) values (1, 8)");
         assertThat(service.candidates(criteria(List.of("SCIFI"), List.of()), List.of(), 1L)).containsExactly(sf2);
     }

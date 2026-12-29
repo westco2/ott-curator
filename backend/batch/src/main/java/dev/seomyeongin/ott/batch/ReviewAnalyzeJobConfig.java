@@ -160,10 +160,11 @@ public class ReviewAnalyzeJobConfig {
     @Bean
     @StepScope
     ListItemReader<ReviewAnalysisWriter.Item> pendingEscalationReader() {
-        if (!analyzer.canEscalate()) {
+        java.util.Optional<String> problem = analyzer.escalationProblem();
+        if (problem.isPresent()) {
             int pending = jdbc.queryForObject("select count(*) from review_analysis where escalation = 'PENDING'",
                     Integer.class);
-            log.info("재판정 대기 {}개 — 재판정 모델을 쓸 수 없어 건너뜀 (ott.llm.escalation, ANTHROPIC_API_KEY 확인)", pending);
+            log.warn("재판정 대기 {}개를 건너뜀: {}", pending, problem.get());
             return new ListItemReader<>(List.of());
         }
         return new ListItemReader<>(jdbc.query("""

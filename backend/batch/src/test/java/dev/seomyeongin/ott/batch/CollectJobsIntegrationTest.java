@@ -101,8 +101,8 @@ class CollectJobsIntegrationTest {
                 .containsExactly(NETFLIX, WAVVE);
 
         long movieId = titleId(TitleType.MOVIE, 496243);
-        assertThat(jdbc.queryForMap("select title_ko, imdb_id, runtime_minutes, detail_fetched_at from title where id = ?", movieId))
-                .containsEntry("title_ko", "기생충").containsEntry("imdb_id", "tt6751668").containsEntry("runtime_minutes", 132)
+        assertThat(jdbc.queryForMap("select title_ko, title_en, imdb_id, runtime_minutes, detail_fetched_at from title where id = ?", movieId))
+                .containsEntry("title_ko", "기생충").containsEntry("title_en", "Parasite").containsEntry("imdb_id", "tt6751668").containsEntry("runtime_minutes", 132)
                 .extractingByKey("detail_fetched_at").isNotNull();
         // 수집 대상 OTT만: Google Play(대여)는 provider 테이블엔 있지만 enabled가 아니라 제외
         assertThat(offers(movieId)).containsExactlyInAnyOrder(NETFLIX + ":FLATRATE", WAVVE + ":FLATRATE");
@@ -138,6 +138,23 @@ class CollectJobsIntegrationTest {
         assertThat(jdbc.queryForObject("select first_seen_at from title_provider where title_id = ? and provider_id = ?",
                 Object.class, movieId, NETFLIX)).isEqualTo(firstSeen);
         assertThat(jdbc.queryForObject("select count(*) from title where type = 'TV'", Integer.class)).isZero();
+    }
+
+    @Test
+    void 가족이_표시한_작품은_TMDB에서_사라져도_지우지_않고_볼_곳만_비운다() throws Exception {
+        runAndWait(TmdbCollectJobConfig.JOB_NAME);
+        long watched = titleId(TitleType.TV, 93405);
+        jdbc.update("insert into user_watched (user_id, title_id) values (1, ?)", watched);
+        given(tmdb.detail(any(), anyInt())).willThrow(new TmdbApiException(404, "not found"));
+        jdbc.update("update title set detail_fetched_at = null");
+
+        assertThat(runAndWait(TmdbCollectJobConfig.JOB_NAME).getStatus()).isEqualTo(BatchStatus.COMPLETED);
+
+        assertThat(jdbc.queryForList("select id from title", Long.class)).containsExactly(watched);   // 표시 없는 기생충은 지운다
+        assertThat(jdbc.queryForObject("select count(*) from user_watched where title_id = ?", Integer.class, watched)).isEqualTo(1);
+        assertThat(offers(watched)).isEmpty();
+        assertThat(jdbc.queryForObject("select detail_fetched_at is not null from title where id = ?", Boolean.class, watched))
+                .isTrue();   // 매일 밤 다시 묻지 않는다
     }
 
     @Test

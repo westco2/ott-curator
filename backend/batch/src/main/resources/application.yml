@@ -25,7 +25,10 @@ ott:
   # LLM 태깅(titleTagJob): 태그 사전의 code 중에서만 고른다. 기본은 리뷰 분석과 같은 로컬 모델 (메모리 교체 없음)
   tag:
     model: ${ott.llm.review-model}
-    max-per-run: 2000                        # 새벽 파이프라인 한 번에 태그를 붙일 작품 수 (작품당 약 2~3초. 처음 채운 뒤로는 바뀐 작품만)
+    max-per-run: 2000                        # 한 번에 모델에게 새로 물어볼 작품 수 (작품당 약 2~3초). 정보가 그대로인 작품은 묻지 않으니 세지 않는다
+  # 새벽 파이프라인 맨 앞에서 부를 DB 백업 스크립트. 상시 운영은 run-worker.sh가 넣는다. 비면(개발) 백업하지 않는다
+  backup:
+    script: ${OTT_BACKUP_SCRIPT:}
   worker:
     idle-exit: ${OTT_WORKER_IDLE_EXIT:2m}   # 이만큼 할 일이 없으면 종료 (0이면 계속 켜 둠: 개발)
     run-on-start: true                       # 테스트에서는 끄고 직접 부른다

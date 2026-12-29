@@ -44,11 +44,12 @@ class TitleTagJobIntegrationTest {
     @BeforeEach
     void seed() {
         jdbc.execute("truncate title, provider cascade");
-        jdbc.update("delete from tag where code in ('christmas', 'mood_cozy', 'watch_family', 'off_tag')");
+        jdbc.update("delete from tag where code in ('christmas', 'mood_cozy', 'watch_family', 'miniseries', 'off_tag')");
         jdbc.update("""
                 insert into tag (code, name_ko, category, active) values
                 ('christmas', '크리스마스', 'OCCASION', true), ('mood_cozy', '잔잔한 힐링', 'MOOD', true),
-                ('watch_family', '가족과 함께', 'AUDIENCE', true), ('off_tag', '꺼진 태그', 'THEME', false)
+                ('watch_family', '가족과 함께', 'AUDIENCE', true), ('miniseries', '미니시리즈', 'FORMAT', true),
+                ('off_tag', '꺼진 태그', 'THEME', false)
                 """);
         jdbc.update("insert into provider (id, name, display_priority, enabled) values (8, 'Netflix', 1, true)");
         onOtt = title(1, "크리스마스의 기적");
@@ -61,6 +62,7 @@ class TitleTagJobIntegrationTest {
         given(local.generate(any())).willReturn(new TagSuggestions(List.of(
                 new Item("christmas", 0.95),
                 new Item("mood_cozy", 0.8),
+                new Item("miniseries", 1.0),       // 영화라서 규칙(TagRules)이 지운다
                 new Item("watch_family", 0.4),     // 확신도가 낮아 버린다
                 new Item("not_in_list", 0.9),      // 목록에 없는 code
                 new Item("off_tag", 0.9))));       // 꺼진 태그
@@ -97,6 +99,35 @@ class TitleTagJobIntegrationTest {
         jobs.runAndWait(TitleTagJobConfig.JOB_NAME, null);
         assertThat(tags(onOtt)).containsExactlyInAnyOrderEntriesOf(Map.of("christmas", "TMDB_KEYWORD", "watch_family", "LLM"));
         assertThat(jdbc.queryForObject("select tag_count from title_tag_run where title_id = ?", Integer.class, onOtt)).isEqualTo(1);
+    }
+
+    @Test
+    void 정보가_그대로인_작품은_묻지_않고_넘어가_바뀐_작품이_밀리지_않는다() throws Exception {
+        long changed = title(3, "덜 알려진 작품");
+        jdbc.update("update title set tmdb_popularity = 1 where id = ?", changed);
+        jdbc.update("insert into title_provider (title_id, provider_id, monetization) values (?, 8, 'FLATRATE')", changed);
+        jobs.runAndWait(TitleTagJobConfig.JOB_NAME, null);
+        verify(local, times(2)).generate(any());
+
+        // 며칠 뒤 상세를 다시 받았다. 인기 작품은 그대로이고 덜 알려진 작품만 줄거리가 바뀌었다
+        jdbc.update("update title set updated_at = now() + interval '1 second'");
+        jdbc.update("update title set overview = '다른 줄거리' where id = ?", changed);
+        Thread.sleep(1100);
+        jobs.runAndWait(TitleTagJobConfig.JOB_NAME, 1L);
+        verify(local, times(3)).generate(any());   // 한 편만 물을 수 있어도 바뀐 작품에게 쓴다
+        assertThat(jdbc.queryForObject("""
+                select count(*) from title_tag_run r join title t on t.id = r.title_id where r.tagged_at < t.updated_at
+                """, Integer.class)).isZero();     // 둘 다 다음 실행의 대상에서 빠진다
+    }
+
+    @Test
+    void 한_번에_물을_수를_넘는_작품은_다음_실행에서_묻는다() throws Exception {
+        jdbc.update("insert into title_provider (title_id, provider_id, monetization) values (?, 8, 'FLATRATE')", notOnOtt);
+        jobs.runAndWait(TitleTagJobConfig.JOB_NAME, 1L);
+        verify(local, times(1)).generate(any());
+        jobs.runAndWait(TitleTagJobConfig.JOB_NAME, 1L);
+        verify(local, times(2)).generate(any());
+        assertThat(jdbc.queryForObject("select count(*) from title_tag_run", Integer.class)).isEqualTo(2);
     }
 
     private Map<String, String> tags(long titleId) {

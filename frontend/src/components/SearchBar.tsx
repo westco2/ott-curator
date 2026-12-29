@@ -6,7 +6,7 @@ import { api, TMDB_IMAGE } from '../api/client'
 
 /**
  * 상단 검색: 평소에는 돋보기 버튼만 보이고, 누르거나 "/" 키를 누르면 검색창이 열린다.
- * 제목 · 원제 · 초성("ㅇㅈㅇㄱㅇ"), 입력하면 자동완성 8개, Enter는 검색 결과 페이지. Esc나 바깥을 누르면 닫힌다.
+ * 제목 · 원제 · 영어 제목 · 초성("ㅇㅈㅇㄱㅇ"), 입력하면 자동완성 8개, Enter는 검색 결과 페이지. Esc나 바깥을 누르면 닫힌다.
  */
 export function SearchBar() {
   const [params] = useSearchParams()

@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -13,14 +15,17 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.step.StepExecution;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -29,6 +34,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import dev.seomyeongin.ott.TestcontainersConfiguration;
 import dev.seomyeongin.ott.batch.JobRunService;
+import dev.seomyeongin.ott.review.OllamaLlm;
 
 /** 새벽 파이프라인 · 잡 요청 · 홈 캐시 신호 (잡 실행 자체는 가짜) */
 @SpringBootTest(properties = { "ott.admin.password=test", "ott.worker.run-on-start=false", "ott.schedule.pipeline-at=04:00" })
@@ -41,6 +47,12 @@ class WorkerIntegrationTest {
 
     @MockitoBean
     JobRunService jobs;
+    @MockitoBean
+    DbBackup backup;       // 따로 정하지 않으면 꺼져 있다
+    @MockitoBean
+    Notifier notifier;
+    @MockitoBean
+    OllamaLlm ollama;
     @Autowired
     NightlyPipeline pipeline;
     @Autowired
@@ -77,6 +89,69 @@ class WorkerIntegrationTest {
         assertThat(jdbc.queryForObject("select array_to_string(failed, ',') from pipeline_run where day = ?", String.class, MONDAY))
                 .isEqualTo("imdbRatingsJob");
         assertThat(jdbc.queryForObject("select finished_at is not null from pipeline_run where day = ?", Boolean.class, MONDAY)).isTrue();
+    }
+
+    @Test
+    void 백업을_맨_앞에서_하고_결과를_알림에_붙인다() throws Exception {
+        when(backup.enabled()).thenReturn(true);
+        when(backup.run()).thenAnswer(inv -> {
+            ran.add("backup");
+            return "228MB, 백업 3개 보관";
+        });
+        pipeline.run(MONDAY);
+        assertThat(ran).startsWith("backup", "tmdbCollectJob");
+        assertThat(jdbc.queryForObject("select done[1] from pipeline_run where day = ?", String.class, MONDAY)).isEqualTo(DbBackup.NAME);
+        assertThat(sent().getValue()).contains("dbBackup").contains("(228MB, 백업 3개 보관)");
+
+        ran.clear();
+        pipeline.run(MONDAY);   // 이어서 돌 때는 다시 하지 않는다 (잡들이 바꾸기 전 백업이 이미 있다)
+        assertThat(ran).containsExactly("imdbRatingsJob");
+    }
+
+    @Test
+    void 백업이_실패해도_나머지는_돌고_실패로_알린다() throws Exception {
+        when(backup.enabled()).thenReturn(true);
+        when(backup.run()).thenThrow(new java.io.IOException("종료 코드 1 디스크가 꽉 참"));
+        pipeline.run(MONDAY);
+        assertThat(ran).hasSize(7);
+        assertThat(jdbc.queryForObject("select array_to_string(failed, ',') from pipeline_run where day = ?", String.class, MONDAY))
+                .isEqualTo("dbBackup,imdbRatingsJob");
+        verify(notifier).send(startsWith("새벽 작업 일부 실패"), contains("디스크가 꽉 참"));
+    }
+
+    @Test
+    void 건너뛴_항목과_밀린_재판정은_완료여도_확인할_것으로_알린다() throws Exception {
+        JobExecution skipped = execution(BatchStatus.COMPLETED);
+        StepExecution step = mock(StepExecution.class);
+        when(step.getSkipCount()).thenReturn(7L);
+        when(skipped.getStepExecutions()).thenReturn(List.of(step));
+        JobExecution fine = execution(BatchStatus.COMPLETED);
+        when(jobs.runAndWait(anyString(), isNull())).thenReturn(fine);
+        when(jobs.runAndWait("reviewAnalyzeJob", null)).thenReturn(skipped);
+        when(ollama.problem(anyString())).thenReturn(Optional.of("모델 없음"));
+        jdbc.execute("truncate title cascade");
+        jdbc.update("insert into title (id, type, tmdb_id, title_ko) values (1, 'MOVIE', 1, '기생충')");
+        jdbc.update("insert into review_raw (id, title_id, source, external_id, content, content_hash) values (1, 1, 'TMDB', 'r1', 'x', 'h')");
+        jdbc.update("""
+                insert into review_analysis (review_id, content_hash, sentiment, score, confidence, model, prompt_version, escalation)
+                values (1, 'h', 'POSITIVE', 0.5, 0.4, 'gemma4:26b', 1, 'PENDING')
+                """);
+
+        pipeline.run(MONDAY);
+
+        ArgumentCaptor<String> title = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+        verify(notifier).send(title.capture(), body.capture());
+        assertThat(title.getValue()).startsWith("새벽 작업 완료 · 확인할 것 2");
+        assertThat(body.getValue()).contains("확인: reviewAnalyzeJob이(가) 7건을 처리하지 못하고 건너뜀",
+                "확인: 리뷰 재판정 1개가 밀려 있음 · 모델 없음", "완료: tmdbCollectJob");
+        jdbc.execute("truncate title cascade");
+    }
+
+    private ArgumentCaptor<String> sent() {
+        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+        verify(notifier).send(anyString(), body.capture());
+        return body;
     }
 
     @Test
