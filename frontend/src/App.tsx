@@ -1,10 +1,9 @@
-import { NavLink, Outlet, Route, Routes, Link, useLocation, useNavigationType } from 'react-router'
+import { Navigate, NavLink, Outlet, Route, Routes, Link, useLocation, useNavigationType } from 'react-router'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { Bookmark, Compass, House, Sparkles } from 'lucide-react'
+import { Bookmark, House, Sparkles } from 'lucide-react'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Logo } from './components/Logo'
 import { SearchBar } from './components/SearchBar'
-import { BrowsePage } from './pages/BrowsePage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { SignupPage } from './pages/SignupPage'
@@ -23,7 +22,8 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
-        <Route path="browse" element={<BrowsePage />} />
+        {/* 없앤 둘러보기 주소: 그 화면을 켜 둔 채 새 버전을 받은 앱이 막다른 곳에 서지 않게 */}
+        <Route path="browse" element={<Navigate to="/" replace />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="recommend" element={<RecommendPage />} />
         <Route path="my" element={<MyPage />} />
@@ -48,7 +48,6 @@ function Layout() {
           <Link to="/" className="logo" aria-label="오늘 뭐 볼까? 홈"><Logo /></Link>
           <nav className="nav">
             <NavLink to="/" end>홈</NavLink>
-            <NavLink to="/browse">둘러보기</NavLink>
             <NavLink to="/recommend">추천받기</NavLink>
           </nav>
           <SearchBar />
@@ -63,7 +62,6 @@ function Layout() {
       {/* 휴대폰: 상단 메뉴 대신 아래 탭 (홈 화면 앱처럼 엄지로 누르기 쉽게) */}
       <nav className="tabbar" aria-label="주요 메뉴">
         <NavLink to="/" end><House size={22} aria-hidden /><span>홈</span></NavLink>
-        <NavLink to="/browse"><Compass size={22} aria-hidden /><span>둘러보기</span></NavLink>
         <NavLink to="/recommend"><Sparkles size={22} aria-hidden /><span>추천받기</span></NavLink>
         <NavLink to="/my"><Bookmark size={22} aria-hidden /><span>내 목록</span></NavLink>
       </nav>

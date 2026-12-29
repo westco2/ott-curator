@@ -45,8 +45,8 @@ test('홈을 다시 누르면 맨 위 · 첫 카드부터', async ({ page, isMob
   await page.goto('/')
   await expect(page.locator('.row-card').first()).toBeVisible()
   await page.evaluate(() => window.scrollTo(0, 900))
-  await navLink(page, '둘러보기', isMobile).click()
-  await expect(page).toHaveURL(/\/browse/)
+  await navLink(page, '추천받기', isMobile).click()
+  await expect(page).toHaveURL(/\/recommend/)
   await navLink(page, '홈', isMobile).click()
   await expect(page).toHaveURL(/\/$/)
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
@@ -63,6 +63,13 @@ test('휴대폰은 아래 탭, PC는 상단 메뉴', async ({ page, isMobile }) 
   await page.goto('/')
   await expect(page.locator('.tabbar')).toBeVisible({ visible: isMobile })
   await expect(page.locator('.topbar .nav')).toBeVisible({ visible: !isMobile })
+  await expect(page.locator(isMobile ? '.tabbar a' : '.topbar .nav a')).toHaveText(isMobile ? ['홈', '추천받기', '내 목록'] : ['홈', '추천받기'])
+})
+
+test('없앤 둘러보기 주소는 홈으로 보낸다', async ({ page }) => {
+  await page.goto('/browse?genre=DRAMA')
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.locator('.row-card').first()).toBeVisible()
 })
 
 test('작품이 1편뿐인 줄도 카드가 지나치게 커지지 않는다', async ({ page, api }) => {

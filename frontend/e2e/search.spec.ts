@@ -1,7 +1,6 @@
-import { API, expect, normalize, test } from './fixtures'
+import { CARDS, expect, test } from './fixtures'
 
-const [card] = (API[normalize('/api/titles?page=0&size=40&sort=POPULAR')] as { items: object[] }).items
-const moneyHeist = { ...card, titleKo: '종이의 집', originalTitle: 'La Casa de Papel', titleEn: 'Money Heist' }
+const moneyHeist = { ...CARDS[0], titleKo: '종이의 집', originalTitle: 'La Casa de Papel', titleEn: 'Money Heist' }
 
 test('두 낱말이어도 검색어로 시작하는 제목이 있으면 제목으로 찾은 작품을 먼저', async ({ page, api }) => {
   await api({ '/api/search': [moneyHeist], '/api/search/semantic': [] })

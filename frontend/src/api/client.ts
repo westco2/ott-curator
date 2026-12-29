@@ -25,21 +25,6 @@ export interface TitleCard {
   providerIds: number[]
 }
 
-export interface Genre {
-  code: string
-  nameKo: string
-  count: number
-}
-
-export type Sort = 'POPULAR' | 'QUALITY' | 'LATEST'
-
-export interface Page<T> {
-  items: T[]
-  page: number
-  size: number
-  total: number
-}
-
 /** TOP 10에 올랐지만 우리 카탈로그에 없는 작품 (넷플릭스 영어 제목) */
 export type MissingEntry = { rank: number; showTitle: string; status: string; reason: string }
 
@@ -256,7 +241,6 @@ export const api = {
   search: (q: string, limit = 40) => get<TitleCard[]>(`/api/search?${new URLSearchParams({ q, limit: String(limit) })}`),
   title: (id: number) => get<TitleView>(`/api/titles/${id}`),
   seasons: (id: number) => get<Season[]>(`/api/titles/${id}/seasons`),
-  genres: () => get<Genre[]>('/api/genres'),
   featured: () => get<Featured[]>('/api/featured'),
   similar: (id: number) => get<TitleCard[]>(`/api/titles/${id}/similar`),
   credits: (id: number) => get<FullCredits>(`/api/titles/${id}/credits`),
@@ -266,19 +250,4 @@ export const api = {
     reaction ? send<void>('PUT', `/api/titles/${id}/reaction`, { reaction }) : send<void>('DELETE', `/api/titles/${id}/reaction`),
   recommend: (messages: ChatMessage[], shownIds: number[]) =>
     send<RecommendAnswer>('POST', '/api/recommend/chat', { messages, shownIds }),
-  titles: (params: {
-    type?: TitleType
-    provider?: number
-    genre?: string
-    sort?: Sort
-    page: number
-    size?: number
-  }) => {
-    const q = new URLSearchParams({ page: String(params.page), size: String(params.size ?? 40) })
-    if (params.genre) q.set('genre', params.genre)
-    if (params.sort) q.set('sort', params.sort)
-    if (params.type) q.set('type', params.type)
-    if (params.provider) q.set('provider', String(params.provider))
-    return get<Page<TitleCard>>(`/api/titles?${q}`)
-  },
 }

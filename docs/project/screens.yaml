@@ -1,5 +1,5 @@
 # 근거: frontend/src/App.tsx(라우트) · frontend/src/pages/*.tsx · frontend/src/components/*.tsx · docs/screenshots/
-# 모든 화면 공통 틀: 상단 메뉴(홈 · 둘러보기 · 추천받기) · 검색 · 사용자 메뉴, 휴대폰은 아래 탭, 꼬리말 출처 표기
+# 모든 화면 공통 틀: 상단 메뉴(홈 · 추천받기) · 검색 · 사용자 메뉴, 휴대폰은 아래 탭, 꼬리말 출처 표기
 screens:
   - name: 홈
     route: /
@@ -11,17 +11,6 @@ screens:
       - {name: 가로 줄, does: "넷플릭스 TOP 10(한국 · 미국) · 계절 · 주제 줄. 화살표 · 끌기로 넘기고 PC는 카드에 마우스를 올리면 평점"}
       - {name: 이어 불러오기, does: "6줄씩, 아래에 가까워지면 다음 줄을 불러옴 (더 보기 단추도)"}
     states: ["로딩 (줄 뼈대)", "오류 안내", "작품 없음 안내", "로그인 안 함 → 로그인 안내 줄", "좋아요 3편 미만 → 좋아하는 작품 고르기 카드", "끝 안내"]
-  - name: 둘러보기
-    route: /browse
-    purpose: 종류 · OTT · 장르 필터와 정렬로 작품 전체를 훑는다 (필터는 주소에 남음)
-    image: docs/screenshots/browse.png
-    elements:
-      - {name: 종류 탭, does: "전체 · 영화 · 드라마"}
-      - {name: 정렬, does: "인기순 · 평점순 · 최신순"}
-      - {name: OTT 고르기, does: "OTT 로고를 눌러 하나만 보기"}
-      - {name: 장르 칩, does: "장르 하나 고르기, 필터 초기화 단추"}
-      - {name: 작품 격자, does: "총 편수와 카드, 더 보기로 다음 쪽"}
-    states: ["필터 바꾸는 중 (이전 목록 흐리게)", "더 불러오는 중", "오류 안내"]
   - name: 검색 결과
     route: /search
     purpose: 제목(띄어쓰기 · 원제 · 영어 제목 · 초성)과 뜻(임베딩)으로 찾은 작품을 함께 보여 준다
@@ -102,5 +91,5 @@ screens:
     elements:
       - {name: 안내 글, does: "없는 페이지입니다."}
       - {name: 상단 메뉴 · 검색, does: 공통 틀이라 그대로 보여 다른 화면으로 갈 수 있음}
-      - {name: 아래 탭, does: "휴대폰에서 홈 · 둘러보기 · 추천받기 · 내 목록"}
+      - {name: 아래 탭, does: "휴대폰에서 홈 · 추천받기 · 내 목록"}
     states: []

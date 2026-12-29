@@ -67,6 +67,6 @@ class WebAppConfigIntegrationTest {
     void 없는_API와_파일은_404() throws Exception {
         mvc.perform(get("/api/nope")).andExpect(status().isNotFound());
         mvc.perform(get("/assets/missing.js")).andExpect(status().isNotFound());
-        mvc.perform(get("/api/genres")).andExpect(status().isOk());
+        mvc.perform(get("/api/providers")).andExpect(status().isOk());
     }
 }

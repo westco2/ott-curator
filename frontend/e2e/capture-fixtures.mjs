@@ -19,7 +19,6 @@ const get = async (path) => {
 }
 
 await get('/api/providers')
-await get('/api/genres')
 await get('/api/featured')
 // 홈 줄은 6개씩 이어 받는다. 줄마다 작품은 12편까지만 (파일 크기)
 for (let offset = 0; ; offset += 6) {
@@ -30,9 +29,6 @@ for (let offset = 0; ; offset += 6) {
     if (row.reasons) row.reasons = row.reasons.slice(0, 12)
   }
   if (!page.hasMore || offset > 30) break
-}
-for (const q of ['page=0', 'page=1', 'genre=DRAMA&page=0', 'genre=COMEDY&page=0', 'provider=8&page=0']) {
-  await get(`/api/titles?${q}&size=40&sort=POPULAR`)
 }
 const first = out[normalize('/api/home?offset=0&limit=6')].rows[0].items[0].id
 await get(`/api/titles/${first}`)

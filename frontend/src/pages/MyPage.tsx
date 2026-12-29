@@ -32,9 +32,9 @@ function MyLibrary() {
   const items: LibraryItem[] = library.data?.[tab] ?? []
   return (
     <>
-      <h1 className="browse-title">{user?.displayName}님의 목록</h1>
+      <h1 className="page-title">{user?.displayName}님의 목록</h1>
       <SubscriptionPicker />
-      <div className="bf-top my-tabs-wrap">
+      <div className="my-tabs-wrap">
         <div className="type-tabs my-tabs" role="tablist" aria-label="목록">
           {TABS.map(({ key, label, icon: Icon }) => (
             <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : undefined} onClick={() => setTab(key)}>

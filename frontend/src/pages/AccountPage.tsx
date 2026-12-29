@@ -14,7 +14,7 @@ export function AccountPage() {
   if (!user) return <LoginRequired what="계정 정보와 비밀번호는 로그인한 뒤에 바꿀 수 있어요." />
   return (
     <div className="account-page">
-      <h1 className="browse-title">계정 관리</h1>
+      <h1 className="page-title">계정 관리</h1>
       <section className="account-card" aria-label="내 정보">
         <span className="avatar large" style={{ background: userColor(user.id) }} aria-hidden>{[...user.displayName][0]}</span>
         <div>

@@ -135,10 +135,10 @@ write_plist $LABEL run.sh api.log '  <key>KeepAlive</key><true/>
 reload $LABEL
 echo "  서버 시작 확인"
 for i in {1..90}; do
-  [[ $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/genres) == 200 ]] && break
+  [[ $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/providers) == 200 ]] && break
   sleep 1
 done
-[[ $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/genres) == 200 ]] \
+[[ $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/providers) == 200 ]] \
   || { echo "서버가 뜨지 않았어요. 로그: $LOGDIR/api.log"; tail -20 $LOGDIR/api.log; exit 1; }
 curl -s http://127.0.0.1:$PORT/ | grep -q '<div id="root">' || { echo "화면이 제공되지 않아요 (OTT_WEB_DIST 확인)"; exit 1; }
 

@@ -9,7 +9,10 @@ export const normalize = (pathAndQuery: string) => {
   return url.pathname + (url.search || '')
 }
 
-export const HOME_FIRST_TITLE = (API[normalize('/api/home?offset=0&limit=6')] as { rows: { items: { id: number }[] }[] }).rows[0].items[0].id
+const homeItems = (API[normalize('/api/home?offset=0&limit=6')] as { rows: { items: { id: number }[] }[] }).rows.flatMap((row) => row.items)
+export const HOME_FIRST_TITLE = homeItems[0].id
+/** 홈 줄에 나온 작품 카드 (겹치는 작품은 한 번만). 검색 결과 · 내 목록의 가짜 응답을 만들 때 쓴다 */
+export const CARDS = [...new Map(homeItems.map((card) => [card.id, card])).values()]
 
 export type ApiOverrides = Record<string, unknown | ((route: Route) => unknown)>
 export const ME = { id: 1, username: 'owner', displayName: '나' }

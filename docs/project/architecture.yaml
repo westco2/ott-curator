@@ -1,7 +1,7 @@
 # 근거: README.md(아키텍처 · 상시 운영) · backend/settings.gradle.kts · backend/*/build.gradle.kts · ott-common.yml · api/batch application.yml · frontend/vite.config.ts · scripts/macos/
 summary: 맥미니 한 대에서 늘 켜진 웹 서버와 새벽 · 요청 때만 켜지는 작업 서버가 PostgreSQL 하나를 같이 쓰고, 두 서버는 DB로만 연락한다.
 parts:
-  - {name: 화면, role: "React 웹 앱(PWA). 홈 · 둘러보기 · 검색 · 상세 · 추천받기 · 내 목록 · 로그인", tech: "React · TypeScript · Vite · TanStack Query · React Router", path: frontend/}
+  - {name: 화면, role: "React 웹 앱(PWA). 홈 · 검색 · 상세 · 추천받기 · 내 목록 · 로그인", tech: "React · TypeScript · Vite · TanStack Query · React Router", path: frontend/}
   - {name: 웹 서버, role: "늘 켜짐. 화면 빌드 제공 · 작품 API · 로그인 · 사용자 표시 · 추천 · 관리 API(잡은 요청만)", tech: "Spring Boot webmvc · Security, api.jar, 127.0.0.1:8097", path: backend/api/}
   - {name: 작업 서버, role: "필요할 때만 켜짐. 수집 · 정리 · 리뷰 분석 · 한줄평 · 태깅 · 임베딩 · 새벽 파이프라인, 할 일이 없으면 꺼짐", tech: "Spring Boot · Spring Batch, batch.jar (포트 없음)", path: backend/batch/}
   - {name: 공통 모듈, role: "두 서버가 같이 쓰는 엔티티 · 설정 · TMDB/LLM/임베딩 클라이언트 · 잡 요청 큐 · DB 마이그레이션", tech: "Java 라이브러리 (Gradle :core)", path: backend/core/}

@@ -1,6 +1,5 @@
-import { API, expect, LOGGED_IN, normalize, test } from './fixtures'
+import { CARDS, expect, LOGGED_IN, test } from './fixtures'
 
-const titles = (API[normalize('/api/titles?page=0&size=40&sort=POPULAR')] as { items: { id: number }[] }).items
 const item = (title: unknown) => ({ title, watchedAt: '2026-12-03T10:00:00Z', reaction: null, at: '2026-12-01T00:00:00Z' })
 
 test('계정 관리는 내 목록과 따로: 메뉴에서 들어가 비밀번호 · 로그아웃', async ({ page, api }) => {
@@ -18,7 +17,7 @@ test('계정 관리는 내 목록과 따로: 메뉴에서 들어가 비밀번호
 })
 
 test('봤어요 목록에는 본 날짜를 붙이지 않는다', async ({ page, api }) => {
-  await api(LOGGED_IN({ liked: [], toWatch: [], watched: titles.slice(0, 2).map(item), disliked: [] }))
+  await api(LOGGED_IN({ liked: [], toWatch: [], watched: CARDS.slice(0, 2).map(item), disliked: [] }))
   await page.goto('/my')
   await page.getByRole('tab', { name: /봤어요/ }).click()
   await expect(page.locator('.grid > li')).toHaveCount(2)
@@ -26,7 +25,7 @@ test('봤어요 목록에는 본 날짜를 붙이지 않는다', async ({ page, 
 })
 
 test('추천받기의 좋아요는 최근 8편만, 나머지는 내 목록으로', async ({ page, api }) => {
-  const reactions = titles.slice(0, 20).map((title, i) => ({ title, reaction: i < 14 ? 'LIKE' : 'DISLIKE', at: '2026-12-01T00:00:00Z' }))
+  const reactions = CARDS.slice(0, 20).map((title, i) => ({ title, reaction: i < 14 ? 'LIKE' : 'DISLIKE', at: '2026-12-01T00:00:00Z' }))
   await api({ ...LOGGED_IN(), '/api/reactions': reactions })
   await page.goto('/recommend')
   const taste = page.getByRole('complementary', { name: '내 취향' })

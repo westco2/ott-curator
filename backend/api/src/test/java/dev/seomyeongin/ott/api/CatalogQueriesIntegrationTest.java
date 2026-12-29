@@ -69,7 +69,7 @@ class CatalogQueriesIntegrationTest {
     }
 
     @Test
-    void 따로_돈을_내는_대여와_구매는_OTT_로고와_필터에서_뺀다() {
+    void 따로_돈을_내는_대여와_구매는_OTT_로고에서_뺀다() {
         jdbc.update("insert into provider (id, name, logo_path, display_priority, enabled) values (356, 'wavve', '/w.jpg', 2, true)");
         jdbc.update("""
                 insert into title_provider (title_id, provider_id, monetization)
@@ -77,8 +77,7 @@ class CatalogQueriesIntegrationTest {
                 """);
         jdbc.update("insert into title_provider (title_id, provider_id, monetization) select id, 356, 'FLATRATE' from title where tmdb_id = 2");
 
-        assertThat(names(titles.search(null, 356, null, TitleQueryRepository.Sort.POPULAR, 0, 10).items()))
-                .containsExactly("오징어 게임: 더 챌린지");
+        assertThat(titles.searchByTitle("오징어 게임: 더 챌린지", 1).getFirst().providerIds()).containsExactly(356);
         assertThat(titles.searchByTitle("기생충", 1).getFirst().providerIds()).isEmpty();
         assertThat(titles.searchByTitle("오징어 게임", 1).getFirst().providerIds()).containsExactly(8);   // 넷플릭스는 구독으로
     }

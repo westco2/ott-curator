@@ -71,13 +71,7 @@ a { color: inherit; }
 .muted { color: var(--muted); }
 .filters { display: grid; gap: 10px; margin: 20px 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
-  border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; font-size: 14px;
-}
-.chip img { width: 18px; height: 18px; border-radius: 4px; }
-.chip.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
-.chip:focus-visible, .more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .notice { padding: 16px; border: 1px dashed var(--border); border-radius: 12px; }
 .grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
@@ -195,7 +189,7 @@ code { background: var(--panel); padding: 1px 6px; border-radius: 4px; }
 @media (hover: none) { .row-arrow { display: none; } }
 @media (prefers-reduced-motion: reduce) { .row-track { transition: none; } }
 
-/* 작품 상세: 배경 이미지가 잘리지 않도록 가운데 고정 폭 (홈 · 둘러보기만 전체 폭) */
+/* 작품 상세: 배경 이미지가 잘리지 않도록 가운데 고정 폭 (다른 화면은 전체 폭) */
 .title-page { max-width: 1280px; margin: 0 auto; }
 /* 배경 이미지: 상자 없이 화면 폭으로 깔고, 이미지는 최대 1600px (넓은 화면에서 위아래가 잘리지 않게),
    왼쪽 · 오른쪽 · 아래 가장자리는 투명하게 녹여 페이지 배경과 경계가 보이지 않게 한다 */
@@ -398,25 +392,6 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
   .taste-list { grid-template-columns: repeat(4, 1fr); }   /* 휴대폰: 4편씩 두 줄 */
 }
 
-/* ---- 둘러보기 필터 */
-.filter-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.segmented { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border); }
-.segmented button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 7px; cursor: pointer; }
-.segmented button:hover { color: var(--text); }
-.segmented button.active { background: var(--border); color: var(--text); font-weight: 600; }
-.ott-chip { display: grid; place-items: center; height: 40px; min-width: 40px; padding: 0; border-radius: 10px; border: 2px solid transparent; background: none; cursor: pointer; opacity: .55; transition: opacity .15s; color: var(--text); }
-.ott-chip img, .ott-chip .logo-badge { width: 36px; height: 36px; border-radius: 8px; display: block; }
-.ott-chip:hover { opacity: .9; }
-.ott-chip.active { opacity: 1; border-color: var(--text); }
-.ott-chip.all { padding: 0 12px; font: inherit; font-size: 14px; border: 1px solid var(--border); background: var(--panel); }
-.ott-chip.all.active { border-color: var(--text); }
-.ott-chip:focus-visible, .segmented button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.genre-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px;
-  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
-.genre-scroll::-webkit-scrollbar { display: none; }
-.genre-scroll .chip { flex: none; }
-.chip.active { border-color: var(--text); background: var(--border); }
-
 /* ---- 홈 대표 작품 */
 .hero { position: relative; margin: -24px calc(-1 * var(--gutter)) 8px; height: clamp(380px, 46vw, 640px); overflow: hidden; }
 .hero-slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s, visibility .8s; }
@@ -544,8 +519,8 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
 .subs p { margin: 0; }
 .subs .ott-check { box-shadow: 0 0 0 2px var(--panel); }
 .subs .ott-pick.active { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
-/* 내 목록 탭: 둘러보기 종류 탭과 같은 밑줄 탭 + 개수 */
-.my-tabs-wrap { margin-bottom: 14px; }
+/* 내 목록 탭: 밑줄 탭 + 개수 */
+.my-tabs-wrap { display: flex; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 .my-tabs { overflow-x: auto; scrollbar-width: none; }
 .my-tabs::-webkit-scrollbar { display: none; }
 .my-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
@@ -663,29 +638,19 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
   .topbar { padding-top: calc(env(safe-area-inset-top) + 8px); background: var(--bg); backdrop-filter: none; }
 }
 
-/* ---- 둘러보기 필터: 종류 탭 + 정렬 / OTT 한 줄 / 장르 한 줄 / 결과 줄. 휴대폰에서도 줄이 접히지 않고 옆으로 밀린다 */
-.browse-title { margin: 0 0 14px; font-size: 24px; }
-.browse-filters { display: grid; gap: 14px; margin-bottom: 18px; }
-.bf-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); }
+/* ---- 내 목록 · 계정: 제목 / 밑줄 탭 / OTT 한 줄(휴대폰에서도 접히지 않고 옆으로 밀린다) / 결과 줄 */
+.page-title { margin: 0 0 14px; font-size: 24px; }
 .type-tabs { display: flex; gap: 22px; }
 .type-tabs button { position: relative; border: 0; background: none; padding: 8px 0 11px; font: inherit; font-size: 16px; color: var(--muted); cursor: pointer; }
 .type-tabs button:hover { color: var(--text); }
 .type-tabs button.active { color: var(--text); font-weight: 700; }
 .type-tabs button.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
-.sort-select { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; margin-bottom: 4px; height: 34px; border-radius: 8px; color: var(--muted); cursor: pointer; }
-.sort-select:hover { background: var(--panel); color: var(--text); }
-.sort-select select { appearance: none; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; padding: 0; }
-.sort-select select:focus-visible { outline: none; }
-.sort-select:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
-.sort-select option { color: #000; }
 
 .scroll-row { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 7px; margin: -7px;  /* 선택 테두리 · 체크가 잘리지 않을 여유 */
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); padding-right: 32px; }
 .scroll-row::-webkit-scrollbar { display: none; }
 .scroll-row > * { flex: none; }
 
-.ott-all { height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
-.ott-all.active { color: var(--text); border-color: var(--text); font-weight: 600; }
 .ott-pick { position: relative; padding: 0; border: 0; background: none; border-radius: 10px; cursor: pointer; transition: opacity .15s, transform .15s; }
 .ott-pick img, .ott-pick .logo-badge { width: 38px; height: 38px; border-radius: 10px; display: grid; }
 .ott-pick .logo-badge { font-size: 22px; }
@@ -694,23 +659,17 @@ details.more-awards summary { cursor: pointer; color: var(--muted); font-size: 1
 .ott-pick.dim:hover { opacity: .8; }
 .ott-pick.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 .ott-check { position: absolute; right: -5px; top: -5px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; box-shadow: 0 0 0 2px var(--bg); }
-.ott-pick:focus-visible, .ott-all:focus-visible, .type-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.genre-row .chip { height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; }
-.genre-row .chip.active { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+.ott-pick:focus-visible, .type-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .result-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; min-height: 30px; }
 .result-line p { margin: 0; font-size: 14px; }
-.reset { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 8px; border-radius: 8px; }
-.reset:hover { color: var(--text); background: var(--panel); }
 
 @media (max-width: 600px) {
-  .browse-title { font-size: 21px; margin-bottom: 8px; }
+  .page-title { font-size: 21px; margin-bottom: 8px; }
   .type-tabs { gap: 18px; }
   .scroll-row { margin-right: calc(-1 * var(--gutter)); }   /* 휴대폰은 화면 끝까지 밀리게 */
   .ott-pick img, .ott-pick .logo-badge { width: 36px; height: 36px; }
 }
-.grid.loading { opacity: .5; transition: opacity .2s; }
 .review-source { margin: -6px 0 12px; line-height: 1.5; }
 .auth-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
 .auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
